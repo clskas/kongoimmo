@@ -1,0 +1,31 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #f0e8d8;
+  --foreground: #1a1100;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: "Playfair Display", serif;
+}
+
+@layer components {
+  .section-label {
+    @apply text-[9px] font-bold tracking-wider text-gold uppercase;
+  }
+}
+
+.leaflet-container {
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  z-index: 0;
+}

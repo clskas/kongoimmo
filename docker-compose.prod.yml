@@ -1,0 +1,59 @@
+# Production compose — images from Docker Hub (sha tag set by CI).
+# Secrets live in server .env only (never commit).
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: kongoimmo-db-prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-kongoimmo}
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-kongoimmo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kongoimmo
+
+  api:
+    image: ${DOCKERHUB_USERNAME}/kongoimmo-api:${KONGOIMMO_IMAGE_TAG:-latest}
+    container_name: kongoimmo-api-prod
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+    ports:
+      - "${API_PORT:-4000}:4000"
+    networks:
+      - kongoimmo
+
+  web:
+    image: ${DOCKERHUB_USERNAME}/kongoimmo-web:${KONGOIMMO_IMAGE_TAG:-latest}
+    container_name: kongoimmo-web-prod
+    restart: unless-stopped
+    depends_on:
+      - api
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    networks:
+      - kongoimmo
+
+volumes:
+  pgdata_prod:
+
+networks:
+  kongoimmo:
+    driver: bridge

@@ -1,0 +1,34 @@
+# syntax=docker/dockerfile:1
+
+FROM node:20.19.0-alpine3.20 AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY tsconfig.json ./
+COPY src ./src
+RUN npm run build
+
+FROM node:20.19.0-alpine3.20 AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+RUN apk add --no-cache postgresql16-client wget \
+  && addgroup -g 1001 -S nodejs \
+  && adduser -S kongoimmo -u 1001 -G nodejs
+
+COPY package*.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+
+COPY --from=builder /app/dist ./dist
+COPY migrations ./migrations
+COPY scripts ./scripts
+
+RUN mkdir -p /app/backups && chown -R kongoimmo:nodejs /app
+
+USER kongoimmo
+EXPOSE 4000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:4000/health || exit 1
+
+CMD ["node", "dist/index.js"]

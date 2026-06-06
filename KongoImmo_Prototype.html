@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KongoImmo — Prototype Interactif</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.31.0/iconfont/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#f0e8d8;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px}
+h1{font-size:13px;font-weight:600;color:#8B5000;letter-spacing:2px;margin-bottom:14px;text-transform:uppercase}
+.tabs{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-bottom:18px;max-width:520px}
+.tab{padding:5px 12px;border-radius:20px;border:1px solid #d4b896;background:transparent;font-size:11px;cursor:pointer;color:#8B5000;transition:all .2s}
+.tab.on{background:#D47A00;color:#fff;border-color:#D47A00;font-weight:600}
+.phone{width:310px;background:#2a1500;border-radius:40px;padding:10px 8px;box-shadow:0 24px 60px rgba(0,0,0,0.35),0 0 0 1px #3a2000}
+.screen{background:#fff;border-radius:32px;overflow:hidden;min-height:580px;display:flex;flex-direction:column}
+.notch-bar{background:#2a1500;height:24px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.notch{width:70px;height:7px;background:#3a2000;border-radius:4px}
+.sb{display:flex;justify-content:space-between;align-items:center;padding:3px 14px;font-size:9px;font-weight:600;flex-shrink:0}
+.sb-or{background:#8B5000;color:#fff}
+.sb-w{background:#fff;color:#888;border-bottom:1px solid #f0e8d8}
+.topbar{padding:10px 14px 12px;background:#8B5000;color:#fff;flex-shrink:0}
+.tb-row{display:flex;align-items:center;gap:9px}
+.tb-ico{width:28px;height:28px;background:rgba(255,255,255,0.15);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.tb-name{font-weight:600;font-size:13px}
+.tb-sub{font-size:9px;opacity:.65}
+.tb-menu{margin-left:auto;opacity:.8}
+.tb-title{margin-top:5px;font-size:12px;font-weight:500;opacity:.85}
+.content{flex:1;overflow-y:auto;padding:12px}
+.nav{display:flex;background:#fff;border-top:1px solid #f0e8d8;padding:5px 0 4px;flex-shrink:0}
+.nv{flex:1;border:none;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9px;padding:2px 0;color:#bbb;transition:color .2s}
+.nv.on{color:#D47A00;font-weight:600}
+.nv i{font-size:16px}
+.card{background:#fff;border:1px solid #f0e8d8;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.badge{display:inline-flex;align-items:center;gap:3px;border-radius:12px;padding:2px 8px;font-size:9px;font-weight:600}
+.bg{background:#EAF3DE;color:#1A7A3C}.bo{background:#FEF3E2;color:#D47A00}
+.br{background:#FCEBEB;color:#CC2A1A}.bb{background:#E6F1FB;color:#155FA5}
+.bv{background:#FEF3E2;color:#8B5000}
+.btn-or{width:100%;background:#D47A00;color:#fff;border:none;border-radius:11px;padding:12px;font-size:12px;font-weight:600;cursor:pointer;margin-top:8px;transition:opacity .2s}
+.btn-or:hover{opacity:.9}
+.btn-sec{width:100%;background:transparent;color:#888;border:1px solid #e0d4c0;border-radius:11px;padding:11px;font-size:11px;cursor:pointer;margin-top:6px}
+.prop{border:1px solid #f0e8d8;border-radius:11px;overflow:hidden;margin-bottom:8px;cursor:pointer;transition:box-shadow .2s}
+.prop:hover{box-shadow:0 4px 16px rgba(212,122,0,.15)}
+.prop-img{height:82px;display:flex;align-items:center;justify-content:center;font-size:32px}
+.prop-body{padding:8px 10px}
+</style>
+</head>
+<body>
+<h1>KongoImmo — Prototype Interactif</h1>
+<div class="tabs" id="tabs"></div>
+<div class="phone"><div class="screen" id="sc"></div></div>
+<p style="font-size:10px;color:#8B5000;margin-top:12px;text-align:center;opacity:.7">Naviguez entre les écrans · Boutons interactifs dans l'app</p>
+
+<script>
+const SCREENS={brand:'Branding',splash:'Splash',home:'Accueil',search:'Recherche',detail:'Détail',trust:'Confiance',escrow:'Paiement',gestion:'Gestion',agence:'Agence Pro'};
+let cur='brand', trustLv=0, escrowSt=0, filter='Tous';
+
+const biens=[
+  {e:'🏠',t:'Villa F4 — Gombe',p:'1 200 $',tp:'Location',b:'bg',bl:'Bien certifié 🟢',c:'Gombe',ch:4},
+  {e:'🏢',t:'Appart F3 — Ngaliema',p:'650 $',tp:'Location',b:'bo',bl:'Identité vérifiée 🔵',c:'Ngaliema',ch:3},
+  {e:'🏘',t:'Maison F5 — Limete',p:'85 000 $',tp:'Vente',b:'bb',bl:'Non vérifié',c:'Limete',ch:5},
+  {e:'🏬',t:'Bureau — Centre-ville',p:'800 $',tp:'Location',b:'bg',bl:'Bien certifié 🟢',c:'Gombe',ch:0},
+];
+
+function go(id){cur=id;render();}
+window.go=go;
+
+function navBar(a){
+  return `<div class="nav">${[['home','building','Accueil'],['search','search','Recherche'],['trust','shield-check','Confiance'],['escrow','lock','Paiement'],['gestion','chart-bar','Gestion']].map(([id,ic,l])=>`<button class="nv${a===id?' on':''}" onclick="go('${id}')"><i class="ti ti-${ic}"></i><span>${l}</span></button>`).join('')}</div>`;
+}
+function sb(d){return `<div class="sb ${d?'sb-or':'sb-w'}"><b ${d?'':'style="color:#333"'}>9:41</b><span>●●● 4G 🔋</span></div>`;}
+function tbr(sub,title){return `<div class="topbar"><div class="tb-row"><div class="tb-ico">🏠</div><div><div class="tb-name">KongoImmo</div><div class="tb-sub">${sub||''}</div></div><div class="tb-menu"><i class="ti ti-menu-2"></i></div></div>${title?`<div class="tb-title">${title}</div>`:''}</div>`;}
+
+const R={
+brand:()=>`
+  <div style="background:linear-gradient(135deg,#8B5000,#D47A00);padding:36px 20px 28px;text-align:center;flex-shrink:0">
+    <div style="width:76px;height:76px;background:rgba(255,255,255,.15);border-radius:20px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;border:1.5px solid rgba(255,255,255,.25);font-size:38px">🏠</div>
+    <div style="color:#fff;font-size:24px;font-weight:700;letter-spacing:.5px">KongoImmo</div>
+    <div style="color:rgba(255,255,255,.5);font-size:9px;margin-top:3px;letter-spacing:3px">IMMOBILIER DE CONFIANCE · RDC</div>
+  </div>
+  <div class="content">
+    <div style="font-size:9px;color:#D47A00;font-weight:700;letter-spacing:1.5px;margin-bottom:8px">PALETTE DE COULEURS</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:14px">
+      ${[['#8B5000','Brun Terre','#fff'],['#D47A00','Or Kinshasa','#fff'],['#FEF3E2','Crème Sable','#8B5000'],['#1A7A3C','Vert Forêt','#fff'],['#CC2A1A','Rouge Alerte','#fff'],['#155FA5','Bleu Info','#fff']].map(([bg,l,t])=>`
+      <div style="background:${bg};border-radius:8px;padding:8px 10px;border:1px solid rgba(0,0,0,.06)"><div style="font-size:10px;font-weight:600;color:${t}">${l}</div><div style="font-size:8px;color:${t};opacity:.6;margin-top:1px">${bg}</div></div>`).join('')}
+    </div>
+    <div style="font-size:9px;color:#D47A00;font-weight:700;letter-spacing:1.5px;margin-bottom:8px">BADGES DE CONFIANCE</div>
+    <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:14px">
+      ${[['bg','🟢 Bien certifié','Titre foncier validé'],['bb','🔵 Identité confirmée','CNI + selfie vérifiés'],['bo','🕐 En vérification','Validation en cours'],['br','⚠ Non vérifié','Prudence requise'],['bv','🥇 Agence partenaire','Accréditation KongoImmo']].map(([cls,l,d])=>`
+      <div style="display:flex;align-items:center;justify-content:space-between"><span class="badge ${cls}">${l}</span><span style="font-size:9px;color:#888">${d}</span></div>`).join('')}
+    </div>
+    <div style="font-size:9px;color:#D47A00;font-weight:700;letter-spacing:1.5px;margin-bottom:8px">SLOGAN</div>
+    <div style="background:#FEF3E2;border-radius:10px;padding:12px;text-align:center">
+      <div style="font-size:14px;font-weight:700;color:#8B5000;line-height:1.4">"Trouvez. Vérifiez.<br>Payez en confiance."</div>
+      <div style="font-size:9px;color:#aaa;margin-top:6px">Tagline officielle KongoImmo</div>
+    </div>
+  </div>`,
+
+splash:()=>`
+  <div style="background:linear-gradient(160deg,#8B5000 0%,#D47A00 70%,#F0A030 100%);flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center">
+    <div style="width:94px;height:94px;background:rgba(255,255,255,.15);border-radius:26px;display:flex;align-items:center;justify-content:center;margin-bottom:22px;font-size:48px;box-shadow:0 0 0 12px rgba(255,255,255,.08),0 0 0 24px rgba(255,255,255,.04);border:1.5px solid rgba(255,255,255,.25)">🏠</div>
+    <div style="color:#fff;font-size:28px;font-weight:700;margin-bottom:4px">KongoImmo</div>
+    <div style="color:rgba(255,255,255,.45);font-size:9px;letter-spacing:3px;margin-bottom:32px">IMMOBILIER DE CONFIANCE · RDC</div>
+    <div style="color:rgba(255,255,255,.7);font-size:12px;line-height:1.7;margin-bottom:40px;max-width:220px">Trouvez, vérifiez et payez votre bien immobilier en toute sécurité en RD Congo.</div>
+    <button class="btn-or" onclick="go('home')" style="font-size:13px">🔍 Explorer les biens</button>
+    <button class="btn-sec" style="color:rgba(255,255,255,.55);border-color:rgba(255,255,255,.2)">J'ai déjà un compte</button>
+    <div style="color:rgba(255,255,255,.25);font-size:9px;margin-top:20px">🔒 M-Pesa · Airtel Money · Orange Money</div>
+  </div>`,
+
+home:()=>`
+  ${sb(true)}${tbr('Kinshasa, RDC','Bienvenue 👋')}
+  <div class="content">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px">
+      ${[{e:'🔍',l:'Chercher un bien',s:'search',c:'#D47A00'},{e:'➕',l:'Publier annonce',s:'home',c:'#1A7A3C'},{e:'🛡',l:'Vérifier un bien',s:'trust',c:'#155FA5'},{e:'🔒',l:'Paiement sécurisé',s:'escrow',c:'#8B5000'}].map(m=>`
+      <button onclick="go('${m.s}')" style="background:#fff;border:1px solid #f0e8d8;border-radius:11px;padding:11px 8px;cursor:pointer;text-align:left;transition:box-shadow .2s">
+        <div style="font-size:20px;margin-bottom:5px">${m.e}</div>
+        <div style="font-size:10px;font-weight:600;color:${m.c};line-height:1.3">${m.l}</div>
+      </button>`).join('')}
+    </div>
+    <div style="font-size:9px;color:#D47A00;font-weight:700;letter-spacing:1px;margin-bottom:7px">BIENS EN VEDETTE</div>
+    ${biens.slice(0,2).map(b=>`
+    <div class="prop" onclick="go('detail')">
+      <div class="prop-img" style="background:#FEF3E2">${b.e}</div>
+      <div class="prop-body">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:3px">
+          <div style="font-size:11px;font-weight:600;color:#1A1100">${b.t}</div>
+          <span class="badge ${b.b}" style="font-size:8px">${b.tp}</span>
+        </div>
+        <div style="font-size:14px;font-weight:700;color:#D47A00;margin-bottom:4px">${b.p}<span style="font-size:9px;font-weight:400;color:#aaa">/mois</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:9px;color:#888">📍 ${b.c}</span>
+          <span class="badge ${b.b}" style="font-size:8px">${b.bl}</span>
+        </div>
+      </div>
+    </div>`).join('')}
+  </div>
+  ${navBar('home')}`,
+
+search:()=>`
+  ${sb(true)}${tbr(`${biens.filter(b=>filter==='Tous'||(filter==='Location'&&b.tp==='Location')||(filter==='Vente'&&b.tp==='Vente')||(filter==='Vérifié'&&b.bl.includes('certifié'))).length} résultats`,'Rechercher')}
+  <div class="content">
+    <div style="display:flex;align-items:center;gap:7px;background:#f8f4ee;border-radius:10px;padding:8px 11px;margin-bottom:9px;border:1px solid #e8dcc8">
+      <i class="ti ti-search" style="color:#aaa;font-size:15px"></i>
+      <span style="font-size:11px;color:#aaa">Commune, quartier, budget…</span>
+    </div>
+    <div style="display:flex;gap:5px;margin-bottom:10px;overflow-x:auto;padding-bottom:2px">
+      ${['Tous','Location','Vente','Vérifié'].map(f=>`<button onclick="filter='${f}';render()" style="padding:4px 11px;border-radius:14px;border:1px solid ${filter===f?'#D47A00':'#e8dcc8'};background:${filter===f?'#D47A00':'transparent'};color:${filter===f?'#fff':'#888'};font-size:10px;cursor:pointer;white-space:nowrap;transition:all .2s">${f}</button>`).join('')}
+    </div>
+    ${biens.filter(b=>filter==='Tous'||(filter==='Location'&&b.tp==='Location')||(filter==='Vente'&&b.tp==='Vente')||(filter==='Vérifié'&&b.bl.includes('certifié'))).map(b=>`
+    <div class="prop" onclick="go('detail')" style="display:flex">
+      <div style="width:78px;min-height:78px;background:#FEF3E2;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0">${b.e}</div>
+      <div class="prop-body" style="flex:1">
+        <div style="font-size:10px;font-weight:600;color:#1A1100;margin-bottom:2px">${b.t}</div>
+        <div style="font-size:13px;font-weight:700;color:#D47A00;margin-bottom:3px">${b.p}</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap">
+          <span class="badge ${b.b}" style="font-size:7px">${b.bl}</span>
+          <span style="font-size:8px;color:#888">📍 ${b.c}</span>
+        </div>
+      </div>
+    </div>`).join('')}
+  </div>
+  ${navBar('search')}`,
+
+detail:()=>`
+  ${sb(true)}${tbr('Détail du bien','Villa F4 — Gombe')}
+  <div class="content">
+    <div style="background:linear-gradient(135deg,#FEF3E2,#FDDFA0);border-radius:12px;height:105px;display:flex;align-items:center;justify-content:center;font-size:48px;margin-bottom:10px">🏠</div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:5px">
+      <div><div style="font-size:14px;font-weight:700;color:#1A1100">Villa F4 — Gombe</div><div style="font-size:10px;color:#888">📍 À 200m de l'Hôtel Memling, Gombe</div></div>
+      <span class="badge bg">Certifié 🟢</span>
+    </div>
+    <div style="font-size:17px;font-weight:700;color:#D47A00;margin-bottom:5px">1 200 $ <span style="font-size:10px;font-weight:400;color:#aaa">/ mois · ≈ 3 360 000 CDF</span></div>
+    <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px">
+      ${['4 chambres','2 salles de bain','180m²','Eau courante','Électricité','Gardien 24h','Parking'].map(e=>`<span class="badge bv" style="font-size:8px">${e}</span>`).join('')}
+    </div>
+    <div class="card" style="margin-bottom:8px">
+      <div style="font-size:9px;color:#D47A00;font-weight:700;letter-spacing:1px;margin-bottom:7px">PROPRIÉTAIRE</div>
+      <div style="display:flex;align-items:center;gap:9px">
+        <div style="width:38px;height:38px;border-radius:50%;background:#FEF3E2;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#D47A00;flex-shrink:0">JK</div>
+        <div style="flex:1"><div style="font-size:11px;font-weight:600;color:#1A1100">Jean Kabila</div><div style="font-size:9px;color:#888">Propriétaire vérifié · 4.8 ⭐ (23 avis)</div></div>
+        <span class="badge bg" style="font-size:8px">✓ Vérifié</span>
+      </div>
+    </div>
+    <button class="btn-or" onclick="go('escrow')">🔒 Payer le loyer en sécurité</button>
+    <button class="btn-sec">💬 Contacter le propriétaire</button>
+  </div>`,
+
+trust:()=>`
+  ${sb(true)}${tbr('Système de confiance','Vérification identité & biens')}
+  <div class="content">
+    <div style="font-size:9px;color:#D47A00;font-weight:700;letter-spacing:1px;margin-bottom:8px">VOTRE NIVEAU DE VÉRIFICATION</div>
+    ${[{l:'Niveau 0 — Inscription',d:'Compte créé',cl:'br',done:true},
+       {l:'Niveau 1 — Identité confirmée',d:'CNI + selfie validés par agent',cl:'bb',done:trustLv>0},
+       {l:'Niveau 2 — Bien certifié',d:'Titre foncier + visite terrain',cl:'bg',done:trustLv>1},
+       {l:'Niveau 3 — Agence partenaire',d:'Accréditation KongoImmo officielle',cl:'bv',done:trustLv>2}
+    ].map((s,i)=>`
+    <div style="display:flex;align-items:flex-start;gap:10px;padding:9px 11px;border-radius:10px;margin-bottom:6px;border:1px solid ${s.done?'#1A7A3C':'#f0e8d8'};background:${s.done?'#EAF3DE':'#fff'};transition:all .3s">
+      <i class="ti ti-${s.done?'circle-check':'circle'}" style="font-size:19px;color:${s.done?'#1A7A3C':'#ccc'};flex-shrink:0;margin-top:1px"></i>
+      <div style="flex:1"><div style="font-size:11px;font-weight:600;color:${s.done?'#1A7A3C':'#333'}">${s.l}</div><div style="font-size:9px;color:#888;margin-top:1px">${s.d}</div></div>
+      <span class="badge ${s.cl}" style="font-size:8px">${s.done?'✓ Obtenu':'À faire'}</span>
+    </div>`).join('')}
+    ${trustLv<3?`<button class="btn-or" onclick="trustLv++;render()">Passer au niveau ${trustLv+1} →</button>`:`<div style="background:#EAF3DE;border-radius:10px;padding:12px;text-align:center;margin-top:8px"><div style="font-size:20px">🥇</div><div style="font-size:12px;font-weight:600;color:#1A7A3C;margin-top:4px">Niveau maximum atteint !</div><div style="font-size:9px;color:#888">Agence partenaire KongoImmo</div></div>`}
+    <div style="margin-top:10px;font-size:9px;color:#CC2A1A;font-weight:700;letter-spacing:1px;margin-bottom:6px">SIGNALEMENT</div>
+    <button style="width:100%;background:#FCEBEB;color:#CC2A1A;border:1px solid #CC2A1A;border-radius:10px;padding:10px;font-size:11px;cursor:pointer;font-weight:600">⚠ Signaler une annonce suspecte</button>
+  </div>
+  ${navBar('trust')}`,
+
+escrow:()=>`
+  ${sb(true)}${tbr('Paiement sécurisé','Système Escrow KongoImmo')}
+  <div class="content">
+    <div style="background:#FEF3E2;border:1px solid #D47A00;border-radius:11px;padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;gap:9px">
+      <span style="font-size:22px">🔒</span>
+      <div><div style="font-size:11px;font-weight:600;color:#D47A00">Villa F4 — Gombe</div><div style="font-size:10px;color:#888">Loyer : <b style="color:#D47A00">1 200 $</b> · Jean K.</div></div>
+    </div>
+    <div style="font-size:9px;color:#D47A00;font-weight:700;letter-spacing:1px;margin-bottom:7px">ÉTAPES DE LA TRANSACTION</div>
+    ${[['1','Accord des parties','Termes validés dans l\'app'],
+       ['2','Paiement Mobile Money','M-Pesa · Airtel · Orange Money'],
+       ['3','Séquestre 48h','KongoImmo conserve les fonds'],
+       ['4','Confirmation remise clés','Locataire confirme l\'accès au bien'],
+       ['5','Libération des fonds','Propriétaire reçoit le loyer (−2.5%)']
+    ].map(([n,t,d],i)=>`
+    <div style="display:flex;align-items:flex-start;gap:10px;padding:7px 0;border-bottom:1px solid #f8f4ee;position:relative">
+      <div style="width:26px;height:26px;border-radius:50%;background:${escrowSt>i?'#1A7A3C':i===escrowSt?'#D47A00':'#ddd'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;margin-top:1px;transition:background .3s">${escrowSt>i?'✓':n}</div>
+      <div style="flex:1"><div style="font-size:10px;font-weight:600;color:${escrowSt>i?'#1A7A3C':i===escrowSt?'#1A1100':'#aaa'}">${t}</div><div style="font-size:9px;color:#aaa;margin-top:1px">${d}</div></div>
+      ${escrowSt>i?`<i class="ti ti-circle-check" style="color:#1A7A3C;font-size:15px"></i>`:''}
+    </div>`).join('')}
+    <div style="margin-top:8px">
+    ${escrowSt<5?`<button class="btn-or" onclick="escrowSt++;render()">${['Démarrer la transaction','Payer via M-Pesa →','Confirmer séquestre →','Confirmer réception clés →','Libérer les fonds →'][escrowSt]}</button>`
+    :`<div style="background:#EAF3DE;border-radius:10px;padding:14px;text-align:center"><div style="font-size:22px">✅</div><div style="font-size:12px;font-weight:600;color:#1A7A3C;margin-top:5px">Transaction complète !</div><div style="font-size:9px;color:#888;margin-top:2px">Quittance PDF envoyée par SMS</div></div>`}
+    ${escrowSt>0?`<button class="btn-sec" onclick="escrowSt=0;render()">↺ Recommencer la démo</button>`:''}
+    </div>
+  </div>
+  ${navBar('escrow')}`,
+
+gestion:()=>`
+  ${sb(true)}${tbr('Gestion locative','Mes 3 biens')}
+  <div class="content">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px">
+      ${[{l:'Revenus du mois',v:'2 650 $',c:'#1A7A3C'},{l:'En attente',v:'650 $',c:'#D47A00'},{l:'Taux occupation',v:'100%',c:'#1A7A3C'},{l:'Biens vacants',v:'0',c:'#155FA5'}].map(m=>`
+      <div style="background:#f8f4ee;border-radius:9px;padding:9px 10px"><div style="font-size:18px;font-weight:700;color:${m.c}">${m.v}</div><div style="font-size:8px;color:#888;margin-top:2px">${m.l}</div></div>`).join('')}
+    </div>
+    <div class="card">
+      <div style="font-size:9px;color:#D47A00;font-weight:700;letter-spacing:1px;margin-bottom:7px">MES BIENS</div>
+      ${[{e:'🏠',n:'Villa F4 — Gombe',l:'Marie N.',p:'1 200 $',s:'paid'},
+         {e:'🏢',n:'Appart F3 — Ngaliema',l:'Paul K.',p:'650 $',s:'late'},
+         {e:'🏘',n:'Maison F5 — Limete',l:'Anne M.',p:'800 $',s:'paid'}
+      ].map(b=>`
+      <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f8f4ee">
+        <div style="width:34px;height:34px;background:#FEF3E2;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0">${b.e}</div>
+        <div style="flex:1"><div style="font-size:10px;font-weight:600;color:#1A1100">${b.n}</div><div style="font-size:9px;color:#888">${b.l} · ${b.p}/mois</div></div>
+        <span class="badge ${b.s==='paid'?'bg':'br'}" style="font-size:8px">${b.s==='paid'?'✓ Payé':'En retard'}</span>
+      </div>`).join('')}
+    </div>
+    <button class="btn-or">📄 Rapport mensuel PDF</button>
+    <button class="btn-sec">➕ Ajouter un bien</button>
+  </div>
+  ${navBar('gestion')}`,
+
+agence:()=>`
+  ${sb(true)}${tbr('Compte Agence Pro','Immo Congo SARL · 🥇 Partenaire')}
+  <div class="content">
+    <div style="background:#FEF3E2;border:1px solid #D47A00;border-radius:11px;padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;gap:9px">
+      <div style="width:40px;height:40px;border-radius:10px;background:#D47A00;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">🏢</div>
+      <div style="flex:1"><div style="font-size:12px;font-weight:600;color:#1A1100">Immo Congo SARL</div><div style="font-size:9px;color:#888">Agence partenaire depuis 2025</div></div>
+      <span class="badge bv">🥇 Or</span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px">
+      ${[{l:'Biens portefeuille',v:'47',c:'#D47A00'},{l:'Transactions/mois',v:'12',c:'#1A7A3C'},{l:'CA mensuel',v:'8 400 $',c:'#D47A00'},{l:'Note clients',v:'4.9 ⭐',c:'#1A7A3C'}].map(m=>`
+      <div style="background:#f8f4ee;border-radius:9px;padding:9px 10px"><div style="font-size:17px;font-weight:700;color:${m.c}">${m.v}</div><div style="font-size:8px;color:#888;margin-top:2px">${m.l}</div></div>`).join('')}
+    </div>
+    <div class="card">
+      <div style="font-size:9px;color:#D47A00;font-weight:700;letter-spacing:1px;margin-bottom:7px">BIENS RÉCENTS</div>
+      ${biens.map(b=>`
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f8f4ee">
+        <span style="font-size:20px">${b.e}</span>
+        <div style="flex:1"><div style="font-size:10px;font-weight:600;color:#1A1100">${b.t}</div><div style="font-size:9px;color:#888">${b.p} · ${b.c}</div></div>
+        <span class="badge ${b.b}" style="font-size:8px">${b.tp}</span>
+      </div>`).join('')}
+    </div>
+    <button class="btn-or">📊 Rapport portefeuille complet</button>
+  </div>`
+};
+
+function render(){
+  document.getElementById('tabs').innerHTML=Object.entries(SCREENS).map(([id,l])=>`<button class="tab${cur===id?' on':''}" onclick="go('${id}')">${l}</button>`).join('');
+  document.getElementById('sc').innerHTML=`<div class="notch-bar"><div class="notch"></div></div>${R[cur]()}`;
+}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: kongoimmo-db
+    environment:
+      POSTGRES_USER: kongoimmo
+      POSTGRES_PASSWORD: kongoimmo_dev
+      POSTGRES_DB: kongoimmo
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docs/database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./docs/database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kongoimmo -d kongoimmo"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  postgres-test:
+    profiles: ["test"]
+    image: postgis/postgis:16-3.4
+    container_name: kongoimmo-db-test
+    environment:
+      POSTGRES_USER: kongoimmo
+      POSTGRES_PASSWORD: kongoimmo_test
+      POSTGRES_DB: kongoimmo_test
+    ports:
+      - "5435:5432"
+    volumes:
+      - pgdata_test:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kongoimmo -d kongoimmo_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  pgdata_test:

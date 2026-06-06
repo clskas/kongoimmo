@@ -1,0 +1,43 @@
+# Guides utilisateur KongoImmo
+
+Bienvenue sur KongoImmo — la plateforme immobilière de confiance pour Kinshasa et la RD Congo.
+
+Ces guides expliquent comment utiliser l'application **sans jargon technique**. Pour la version web : [http://localhost:3000](http://localhost:3000) (en développement).
+
+## Choisissez votre profil
+
+| Guide | Pour qui ? |
+|-------|------------|
+| [Guide locataire](guide-locataire.md) | Vous cherchez un logement ou un bien à louer/acheter |
+| [Guide propriétaire](guide-proprietaire.md) | Vous publiez et gérez vos biens |
+| [Guide agence](guide-agence.md) | Agence immobilière avec plusieurs biens |
+| [FAQ](faq.md) | Questions fréquentes (paiement, arnaques, devises…) |
+
+## Accès rapide dans l'application
+
+| Écran | Chemin web | Description |
+|-------|------------|-------------|
+| Accueil | `/home` | Raccourcis et biens en vedette |
+| Recherche | `/search` | Filtres + carte |
+| Confiance | `/trust` | Vérifications et signalements |
+| Paiement sécurisé | `/escrow` | Démo escrow |
+| Gestion | `/gestion` | Tableau de bord propriétaire |
+| Agence | `/agence` | Dashboard agence pro |
+| Connexion | `/login` | OTP téléphone |
+| Centre d'aide | `/aide` | Résumés et liens vers ces guides |
+
+## Besoin d'aide ?
+
+- Consultez la [FAQ](faq.md)
+- Signalez une arnaque depuis l'écran **Confiance** ou via l'API (voir guide locataire)
+- Contact support : **support@kongoimmo.local** *(bientôt)*
+
+## Ce qui est disponible aujourd'hui
+
+✅ Recherche, annonces, connexion OTP, favoris, messages, escrow (simulation), vérifications (simulation en test), tableaux de bord.
+
+🔜 **Bientôt :** SMS réel, Mobile Money réel, application mobile connectée, support téléphonique, génération PDF des quittances.
+
+---
+
+*KongoImmo © 2026 — Kinshasa, RDC*

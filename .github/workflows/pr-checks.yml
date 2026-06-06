@@ -1,0 +1,17 @@
+# Optional workflow for branch protection / rulesets naming.
+# Pull requests to main also run via devsecops.yml; this file adds checks for develop PRs.
+name: PR Checks
+
+on:
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  quality-gates:
+    name: DevSecOps quality gates
+    uses: ./.github/workflows/devsecops.yml
+    secrets: inherit

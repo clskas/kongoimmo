@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KongoImmo — Branding Guide</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',sans-serif;background:#FEF9F2;color:#1A1100}
+  .page{max-width:900px;margin:0 auto;padding:40px 24px}
+
+  /* HERO */
+  .hero{background:linear-gradient(135deg,#8B5000 0%,#D47A00 60%,#F0A030 100%);border-radius:20px;padding:56px 40px;text-align:center;margin-bottom:40px;position:relative;overflow:hidden}
+  .hero::before{content:'';position:absolute;top:-60px;right:-60px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,0.06)}
+  .hero::after{content:'';position:absolute;bottom:-40px;left:-40px;width:150px;height:150px;border-radius:50%;background:rgba(0,0,0,0.06)}
+  .logo-box{width:88px;height:88px;background:rgba(255,255,255,0.15);border-radius:22px;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;border:1.5px solid rgba(255,255,255,0.25);font-size:44px}
+  .hero h1{font-family:'Playfair Display',serif;font-size:42px;font-weight:800;color:#fff;letter-spacing:1px;margin-bottom:6px}
+  .hero p{color:rgba(255,255,255,0.65);font-size:13px;letter-spacing:3px;font-weight:500}
+  .hero-tag{display:inline-block;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:#fff;border-radius:20px;padding:5px 16px;font-size:11px;font-weight:600;margin-top:16px;letter-spacing:1px}
+
+  /* SECTIONS */
+  .section{margin-bottom:40px}
+  .section-title{font-size:10px;font-weight:700;letter-spacing:2.5px;color:#D47A00;text-transform:uppercase;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+  .section-title::after{content:'';flex:1;height:1px;background:linear-gradient(to right,#D47A00,transparent)}
+
+  /* COULEURS */
+  .colors{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+  .color-card{border-radius:14px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08)}
+  .color-swatch{height:90px;display:flex;align-items:flex-end;padding:10px}
+  .color-info{background:#fff;padding:10px 12px}
+  .color-name{font-size:11px;font-weight:600;color:#1A1100}
+  .color-hex{font-size:10px;color:#888;margin-top:2px;font-family:monospace}
+  .color-usage{font-size:9px;color:#aaa;margin-top:3px}
+
+  /* TYPOGRAPHIE */
+  .typo-block{background:#fff;border-radius:14px;padding:24px;box-shadow:0 2px 12px rgba(0,0,0,0.06)}
+  .typo-sample{margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid #f0e8da}
+  .typo-sample:last-child{margin-bottom:0;padding-bottom:0;border-bottom:none}
+  .typo-label{font-size:9px;color:#D47A00;font-weight:600;letter-spacing:1.5px;margin-bottom:6px}
+
+  /* BADGES */
+  .badges{display:flex;flex-wrap:wrap;gap:10px}
+  .badge{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:6px 14px;font-size:12px;font-weight:600}
+  .bg{background:#EAF3DE;color:#1A7A3C;border:1px solid #1A7A3C}
+  .bb{background:#E6F1FB;color:#155FA5;border:1px solid #155FA5}
+  .bo{background:#FEF3E2;color:#D47A00;border:1px solid #D47A00}
+  .br{background:#FCEBEB;color:#CC2A1A;border:1px solid #CC2A1A}
+  .bv{background:#FEF3E2;color:#8B5000;border:1px solid #8B5000}
+
+  /* COMPOSANTS */
+  .comp-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .comp-card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 2px 12px rgba(0,0,0,0.06)}
+  .comp-title{font-size:10px;font-weight:600;color:#888;letter-spacing:1px;margin-bottom:12px;text-transform:uppercase}
+
+  /* BUTTON STYLES */
+  .btn-primary{display:block;background:linear-gradient(135deg,#D47A00,#F09020);color:#fff;border:none;border-radius:12px;padding:13px 20px;font-size:13px;font-weight:600;cursor:pointer;text-align:center;margin-bottom:8px;width:100%}
+  .btn-secondary{display:block;background:transparent;color:#D47A00;border:1.5px solid #D47A00;border-radius:12px;padding:12px 20px;font-size:13px;font-weight:600;cursor:pointer;text-align:center;margin-bottom:8px;width:100%}
+  .btn-danger{display:block;background:#FCEBEB;color:#CC2A1A;border:1px solid #CC2A1A;border-radius:12px;padding:12px 20px;font-size:13px;font-weight:600;cursor:pointer;text-align:center;width:100%}
+
+  /* PROPERTY CARD */
+  .prop-card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08)}
+  .prop-img{background:linear-gradient(135deg,#FEF3E2,#FDDFA0);height:100px;display:flex;align-items:center;justify-content:center;font-size:40px}
+  .prop-body{padding:12px}
+  .prop-title{font-size:13px;font-weight:600;color:#1A1100}
+  .prop-price{font-size:16px;font-weight:700;color:#D47A00;margin:4px 0}
+  .prop-meta{font-size:10px;color:#888;display:flex;align-items:center;gap:4px}
+
+  /* TRUST LEVELS */
+  .trust-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .trust-card{border-radius:12px;padding:14px;border:1.5px solid}
+  .trust-0{background:#fff8f8;border-color:#CC2A1A}
+  .trust-1{background:#EAF3DE;border-color:#1A7A3C}
+  .trust-2{background:#E6F1FB;border-color:#155FA5}
+  .trust-3{background:#FEF3E2;border-color:#D47A00}
+  .trust-icon{font-size:22px;margin-bottom:6px}
+  .trust-name{font-size:11px;font-weight:700}
+  .trust-desc{font-size:9px;margin-top:3px;opacity:.75}
+
+  /* ICONS GRID */
+  .icon-grid{display:flex;flex-wrap:wrap;gap:14px}
+  .icon-item{display:flex;flex-direction:column;align-items:center;gap:5px;width:64px}
+  .icon-box{width:48px;height:48px;border-radius:12px;background:#FEF3E2;display:flex;align-items:center;justify-content:center;font-size:22px}
+  .icon-label{font-size:9px;color:#888;text-align:center}
+
+  /* ESCROW FLOW */
+  .escrow-flow{display:flex;flex-direction:column;gap:0}
+  .escrow-step{display:flex;align-items:flex-start;gap:12px;position:relative}
+  .escrow-step:not(:last-child)::after{content:'';position:absolute;left:15px;top:32px;width:2px;height:28px;background:#D47A00;opacity:.3}
+  .step-num{width:30px;height:30px;border-radius:50%;background:#D47A00;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+  .step-body{padding-bottom:20px}
+  .step-title{font-size:11px;font-weight:600;color:#1A1100}
+  .step-desc{font-size:10px;color:#888;margin-top:2px}
+
+  /* FOOTER */
+  .footer{text-align:center;padding:32px 0 0;border-top:1px solid #e8dcc8;color:#aaa;font-size:11px}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="logo-box">🏠</div>
+    <h1>KongoImmo</h1>
+    <p>IMMOBILIER DE CONFIANCE · RD CONGO</p>
+    <span class="hero-tag">GUIDE IDENTITÉ VISUELLE v1.0</span>
+  </div>
+
+  <!-- COULEURS -->
+  <div class="section">
+    <div class="section-title">Palette de couleurs</div>
+    <div class="colors">
+      <div class="color-card">
+        <div class="color-swatch" style="background:#8B5000"></div>
+        <div class="color-info"><div class="color-name">Brun Terre</div><div class="color-hex">#8B5000</div><div class="color-usage">Couleur principale · Headers</div></div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:linear-gradient(135deg,#D47A00,#F09020)"></div>
+        <div class="color-info"><div class="color-name">Or Kinshasa</div><div class="color-hex">#D47A00</div><div class="color-usage">Accent · CTA · Prix</div></div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#FEF3E2"></div>
+        <div class="color-info"><div class="color-name">Crème Sable</div><div class="color-hex">#FEF3E2</div><div class="color-usage">Fond · Cards · Tags</div></div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#1A7A3C"></div>
+        <div class="color-info"><div class="color-name">Vert Forêt</div><div class="color-hex">#1A7A3C</div><div class="color-usage">Succès · Vérifié · OK</div></div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#CC2A1A"></div>
+        <div class="color-info"><div class="color-name">Rouge Alerte</div><div class="color-hex">#CC2A1A</div><div class="color-usage">Erreur · Arnaque · Danger</div></div>
+      </div>
+      <div class="color-card">
+        <div class="color-swatch" style="background:#155FA5"></div>
+        <div class="color-info"><div class="color-name">Bleu Info</div><div class="color-hex">#155FA5</div><div class="color-usage">Info · Identité confirmée</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TYPOGRAPHIE -->
+  <div class="section">
+    <div class="section-title">Typographie</div>
+    <div class="typo-block">
+      <div class="typo-sample">
+        <div class="typo-label">TITRE APP — PLAYFAIR DISPLAY 800</div>
+        <div style="font-family:'Playfair Display',serif;font-size:34px;font-weight:800;color:#8B5000;line-height:1.1">KongoImmo</div>
+      </div>
+      <div class="typo-sample">
+        <div class="typo-label">HEADLINE — INTER 700</div>
+        <div style="font-size:22px;font-weight:700;color:#1A1100">Villa F4 à louer — Gombe, Kinshasa</div>
+      </div>
+      <div class="typo-sample">
+        <div class="typo-label">PRIX — INTER 700</div>
+        <div style="font-size:26px;font-weight:700;color:#D47A00">1 200 $ <span style="font-size:14px;font-weight:400;color:#888">/ mois</span></div>
+        <div style="font-size:12px;color:#aaa;margin-top:2px">≈ 3 360 000 CDF</div>
+      </div>
+      <div class="typo-sample">
+        <div class="typo-label">CORPS — INTER 400</div>
+        <div style="font-size:14px;color:#555;line-height:1.65">Belle villa de 4 chambres avec eau courante, électricité permanente et gardien 24h. Située à 200m de l'Hôtel Memling, quartier Gombe.</div>
+      </div>
+      <div class="typo-sample">
+        <div class="typo-label">CAPTION — INTER 400</div>
+        <div style="font-size:11px;color:#888">Publié le 05 juin 2026 · Vu 234 fois · Propriétaire vérifié ✓</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BADGES -->
+  <div class="section">
+    <div class="section-title">Badges de confiance</div>
+    <div class="badges">
+      <span class="badge bg">🟢 Bien certifié</span>
+      <span class="badge bb">🔵 Identité confirmée</span>
+      <span class="badge bo">🕐 En vérification</span>
+      <span class="badge br">⚠ Non vérifié</span>
+      <span class="badge bv">🥇 Agence partenaire</span>
+      <span class="badge bg">📍 Géolocalisé</span>
+      <span class="badge bb">💳 Paiement escrow</span>
+      <span class="badge bv">🏷 Premium</span>
+    </div>
+  </div>
+
+  <!-- COMPOSANTS -->
+  <div class="section">
+    <div class="section-title">Composants UI</div>
+    <div class="comp-grid">
+      <div class="comp-card">
+        <div class="comp-title">Carte de bien</div>
+        <div class="prop-card">
+          <div class="prop-img">🏠</div>
+          <div class="prop-body">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">
+              <div class="prop-title">Villa F4 — Gombe</div>
+              <span class="badge bg" style="font-size:9px;padding:3px 8px">Certifié</span>
+            </div>
+            <div class="prop-price">1 200 $<span style="font-size:11px;font-weight:400;color:#aaa"> /mois</span></div>
+            <div class="prop-meta">📍 Gombe · 4 ch · 180m²</div>
+          </div>
+        </div>
+      </div>
+      <div class="comp-card">
+        <div class="comp-title">Boutons</div>
+        <div class="btn-primary">🔍 Rechercher un bien</div>
+        <div class="btn-secondary">📋 Publier une annonce</div>
+        <div class="btn-danger">⚠ Signaler une arnaque</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NIVEAUX DE CONFIANCE -->
+  <div class="section">
+    <div class="section-title">Niveaux de confiance</div>
+    <div class="trust-grid">
+      <div class="trust-card trust-0">
+        <div class="trust-icon">❌</div>
+        <div class="trust-name" style="color:#CC2A1A">Niveau 0 — Non vérifié</div>
+        <div class="trust-desc" style="color:#CC2A1A">Aucune vérification effectuée. Prudence recommandée.</div>
+      </div>
+      <div class="trust-card trust-1">
+        <div class="trust-icon">🔵</div>
+        <div class="trust-name" style="color:#155FA5">Niveau 1 — Identité</div>
+        <div class="trust-desc" style="color:#155FA5">CNI + selfie validés par agent KongoImmo.</div>
+      </div>
+      <div class="trust-card trust-2">
+        <div class="trust-icon">🟢</div>
+        <div class="trust-name" style="color:#1A7A3C">Niveau 2 — Bien certifié</div>
+        <div class="trust-desc" style="color:#1A7A3C">Titre foncier + visite terrain validés.</div>
+      </div>
+      <div class="trust-card trust-3">
+        <div class="trust-icon">🥇</div>
+        <div class="trust-name" style="color:#8B5000">Niveau 3 — Agence Pro</div>
+        <div class="trust-desc" style="color:#8B5000">Partenaire officiel KongoImmo accrédité.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ESCROW FLOW -->
+  <div class="section">
+    <div class="section-title">Flux de paiement sécurisé (Escrow)</div>
+    <div style="background:#fff;border-radius:14px;padding:20px;box-shadow:0 2px 12px rgba(0,0,0,0.06)">
+      <div class="escrow-flow">
+        <div class="escrow-step">
+          <div class="step-num">1</div>
+          <div class="step-body"><div class="step-title">Accord des parties</div><div class="step-desc">Locataire et propriétaire valident les termes dans l'app</div></div>
+        </div>
+        <div class="escrow-step">
+          <div class="step-num">2</div>
+          <div class="step-body"><div class="step-title">Paiement Mobile Money</div><div class="step-desc">M-Pesa · Airtel Money · Orange Money — en USD ou CDF</div></div>
+        </div>
+        <div class="escrow-step">
+          <div class="step-num">3</div>
+          <div class="step-body"><div class="step-title">Séquestre 48h</div><div class="step-desc">KongoImmo conserve les fonds en sécurité</div></div>
+        </div>
+        <div class="escrow-step">
+          <div class="step-num">4</div>
+          <div class="step-body"><div class="step-title">Confirmation remise des clés</div><div class="step-desc">Le locataire confirme avoir reçu accès au bien</div></div>
+        </div>
+        <div class="escrow-step">
+          <div class="step-num">5</div>
+          <div class="step-body" style="padding-bottom:0"><div class="step-title">Libération des fonds</div><div class="step-desc">Propriétaire reçoit le loyer (commission KongoImmo : 2.5%)</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ICÔNES -->
+  <div class="section">
+    <div class="section-title">Iconographie</div>
+    <div class="icon-grid">
+      ${[['🏠','Maison'],['🏢','Appart'],['🏘','Villa'],['🏬','Bureau'],['📍','Carte'],['🔒','Escrow'],['🛡','Confiance'],['💳','Paiement'],['📋','Contrat'],['📊','Stats'],['⭐','Notation'],['📱','Mobile']].map(([ic,l])=>`
+      <div class="icon-item"><div class="icon-box">${ic}</div><div class="icon-label">${l}</div></div>`).join('')}
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <p><strong style="color:#D47A00">KongoImmo</strong> — Guide Identité Visuelle v1.0 · Juin 2026</p>
+    <p style="margin-top:6px">Document confidentiel · Usage interne</p>
+  </div>
+
+</div>
+</body>
+</html>
