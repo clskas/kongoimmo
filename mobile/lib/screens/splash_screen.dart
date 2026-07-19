@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../widgets/kongo_logo.dart';
+import 'login/login_screen.dart';
 import 'main_shell.dart';
 
 class SplashScreen extends StatelessWidget {
@@ -25,8 +26,7 @@ class SplashScreen extends StatelessWidget {
               children: [
                 const Spacer(),
                 Container(
-                  width: 94,
-                  height: 94,
+                  width: 94, height: 94,
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(26),
@@ -56,7 +56,9 @@ class SplashScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(
-                  onPressed: () {},
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white.withValues(alpha: 0.55),
                     side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),

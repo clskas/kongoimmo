@@ -19,9 +19,11 @@ export default function SplashPage() {
         <Link href="/home" className="w-full">
           <Button>🔍 Explorer les biens</Button>
         </Link>
-        <Button variant="secondary" className="mt-2 border-white/20 text-white/55">
-          J&apos;ai déjà un compte
-        </Button>
+        <Link href="/login" className="mt-2 w-full">
+          <Button variant="secondary" className="border-white/20 text-white/55">
+            J&apos;ai déjà un compte
+          </Button>
+        </Link>
         <p className="mt-5 text-[9px] text-white/25">
           🔒 M-Pesa · Airtel Money · Orange Money
         </p>

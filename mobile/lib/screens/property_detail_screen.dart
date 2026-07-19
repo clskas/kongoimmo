@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
-
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/property.dart';
+import '../providers/auth_provider.dart';
 import '../services/api_client.dart';
 import '../theme/app_colors.dart';
 import '../theme/trust_badge.dart';
 import '../utils/format.dart';
+import '../widgets/ad_banner.dart';
 import '../widgets/api_error_view.dart';
+import 'conversation_screen.dart';
+import 'login/login_screen.dart';
 
 class PropertyDetailScreen extends StatefulWidget {
   final String propertyId;
-
   const PropertyDetailScreen({super.key, required this.propertyId});
 
   @override
@@ -21,43 +25,160 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
   Property? _property;
   bool _loading = true;
   String? _error;
+  bool _reviewSent = false;
+  int _rating = 5;
+  final _commentCtrl = TextEditingController();
+
+  List<dynamic> _priceHistory = [];
+  Map<String, dynamic>? _communeInfo;
+  bool _loadingExtra = false;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  void initState() { super.initState(); _load(); }
+
+  @override
+  void dispose() { _commentCtrl.dispose(); super.dispose(); }
 
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    setState(() { _loading = true; _error = null; });
     try {
       final p = await _api.getProperty(widget.propertyId);
       if (!mounted) return;
-      setState(() {
-        _property = p;
-        _loading = false;
-      });
+      setState(() { _property = p; _loading = false; });
+      _loadExtra();
     } on ApiException catch (e) {
       if (!mounted) return;
+      setState(() { _error = e.message; _loading = false; });
+    }
+  }
+
+  Future<void> _loadExtra() async {
+    if (_property == null) return;
+    setState(() => _loadingExtra = true);
+    try {
+      final results = await Future.wait([
+        _api.getPriceHistory(widget.propertyId),
+        _api.getCommuneInfoByName(_property!.commune),
+      ], eagerError: false);
+      if (!mounted) return;
       setState(() {
-        _error = e.message;
-        _loading = false;
+        _priceHistory = results[0] as List<dynamic>;
+        _communeInfo = results[1] as Map<String, dynamic>?;
+        _loadingExtra = false;
       });
+    } catch (_) {
+      if (mounted) setState(() => _loadingExtra = false);
+    }
+  }
+
+  Future<void> _contact() async {
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAuthenticated || _property?.owner == null) return;
+    try {
+      final conv = await _api.createConversation(_property!.owner!.id, propertyId: _property!.id);
+      if (!mounted) return;
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
+        ConversationScreen(conversationId: conv['id'] as String, title: _property!.owner!.name)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Erreur')));
+    }
+  }
+
+  Future<void> _sendReview() async {
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAuthenticated || _property?.owner == null) return;
+    try {
+      await _api.createReview({
+        'revieweeId': _property!.owner!.id,
+        'propertyId': _property!.id,
+        'rating': _rating,
+        'comment': _commentCtrl.text,
+      });
+      if (!mounted) return;
+      setState(() => _reviewSent = true);
+    } catch (_) {}
+  }
+
+  String _statusLabel(String status) {
+    switch (status) {
+      case 'pending': return 'En modération';
+      case 'active': return 'Active';
+      case 'archived': return 'Archivé';
+      case 'rented': return 'Loué';
+      case 'sold': return 'Vendu';
+      default: return status;
+    }
+  }
+
+  void _shareWhatsApp() {
+    final p = _property;
+    if (p == null) return;
+    final text = Uri.encodeComponent('*${p.title}*\n📍 ${p.addressDetail ?? p.commune}, ${p.commune}\n💰 ${formatUsd(p.priceUsd)}${p.listingType == 'rent' ? ' / mois' : ''}\n\nVoir sur KongoImmo : https://kongoimmo.com/properties/${p.id}');
+    launchUrl(Uri.parse('https://wa.me/?text=$text'), mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _bookVisit(String slotId) async {
+    try {
+      await _api.bookVisitSlot(slotId);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Visite réservée !'), backgroundColor: AppColors.forest));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'), backgroundColor: AppColors.alert));
+    }
+  }
+
+  Future<void> _showVisitPicker() async {
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
+      return;
+    }
+    try {
+      final slots = await _api.getVisitSlots(widget.propertyId);
+      if (!mounted) return;
+      if (slots.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Aucun créneau disponible pour ce bien.'), backgroundColor: AppColors.gold));
+        return;
+      }
+      await showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Réserver une visite'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: slots.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (_, i) {
+                final s = slots[i] as Map<String, dynamic>;
+                return ListTile(
+                  title: Text(s['date'] ?? '', style: const TextStyle(fontSize: 12)),
+                  subtitle: Text('${(s['start_time'] as String?)?.substring(0, 5)} - ${(s['end_time'] as String?)?.substring(0, 5)}', style: const TextStyle(fontSize: 10)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _bookVisit(s['id']);
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e'), backgroundColor: AppColors.alert));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Chargement…')),
         body: const Center(child: CircularProgressIndicator(color: AppColors.gold)),
       );
     }
-
     if (_error != null || _property == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Erreur')),
@@ -75,116 +196,129 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(p.title)),
+      appBar: AppBar(title: Text(p.title), actions: [
+        IconButton(icon: const Icon(Icons.share, size: 18), onPressed: _shareWhatsApp, tooltip: 'Partager sur WhatsApp'),
+      ]),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          Container(
-            height: 105,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [AppColors.cream, Color(0xFFFDDFA0)]),
-              borderRadius: BorderRadius.circular(12),
-            ),
+          Container(height: 105, alignment: Alignment.center,
+            decoration: BoxDecoration(gradient: const LinearGradient(colors: [AppColors.cream, Color(0xFFFDDFA0)]), borderRadius: BorderRadius.circular(12)),
             child: Text(p.emoji, style: const TextStyle(fontSize: 48)),
           ),
           const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(p.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                    Text(
-                      '📍 ${p.addressDetail ?? p.commune}, ${p.commune}',
-                      style: const TextStyle(fontSize: 10, color: Colors.grey),
-                    ),
-                  ],
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(p.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              Text('📍 ${p.addressDetail ?? p.commune}, ${p.commune}', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+            ])),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              TrustBadge(label: badgeLabel(p.verificationBadge), variant: badgeVariant(p.verificationBadge)),
+              if (p.status != 'active') const SizedBox(height: 4),
+              if (p.status != 'active')
+                TrustBadge(
+                  label: _statusLabel(p.status),
+                  variant: p.status == 'pending' ? BadgeVariant.warning : BadgeVariant.neutral,
                 ),
-              ),
-              TrustBadge(
-                label: badgeLabel(p.verificationBadge),
-                variant: badgeVariant(p.verificationBadge),
-              ),
-            ],
-          ),
+            ]),
+          ]),
           const SizedBox(height: 8),
-          Text(
-            '${formatUsd(p.priceUsd)}${p.listingType == 'rent' ? ' / mois' : ''} · ≈ ${formatCdf(cdf)}',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.gold),
-          ),
-          if (p.description != null) ...[
-            const SizedBox(height: 8),
-            Text(p.description!, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-          ],
+          Text('${formatUsd(p.priceUsd)}${p.listingType == 'rent' ? ' / mois' : ''} · ≈ ${formatCdf(cdf)}',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.gold)),
+          if (p.description != null) ...[const SizedBox(height: 8), Text(p.description!, style: const TextStyle(fontSize: 11, color: Colors.grey))],
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            children: chips
-                .map((e) => TrustBadge(label: e, variant: BadgeVariant.neutral))
-                .toList(),
-          ),
+          Wrap(spacing: 4, runSpacing: 4, children: chips.map((e) => TrustBadge(label: e, variant: BadgeVariant.neutral)).toList()),
           if (p.owner != null) ...[
             const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'PROPRIÉTAIRE',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1,
-                        color: AppColors.gold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: AppColors.cream,
-                          child: Text(
-                            p.owner!.initials,
-                            style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                p.owner!.name,
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                              ),
-                              Text(
-                                'Propriétaire vérifié · ${p.owner!.rating} ⭐',
-                                style: const TextStyle(fontSize: 9, color: Colors.grey),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const TrustBadge(label: '✓ Vérifié', variant: BadgeVariant.success),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('PROPRIÉTAIRE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.gold)),
+              const SizedBox(height: 8),
+              Row(children: [
+                CircleAvatar(backgroundColor: AppColors.cream, child: Text(p.owner!.initials, style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700))),
+                const SizedBox(width: 9),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(p.owner!.name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                  Text('${p.owner!.rating} ⭐', style: const TextStyle(fontSize: 9, color: Colors.grey)),
+                ])),
+                const TrustBadge(label: '✓ Vérifié', variant: BadgeVariant.success),
+              ]),
+            ]))),
           ],
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(onPressed: () {}, child: const Text('🔒 Payer le loyer en sécurité')),
-          ),
+          SizedBox(width: double.infinity, child: ElevatedButton(
+            onPressed: auth.isAuthenticated ? () {} : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
+            child: const Text('🔒 Payer le loyer en sécurité'),
+          )),
           const SizedBox(height: 8),
-          OutlinedButton(onPressed: () {}, child: const Text('💬 Contacter le propriétaire')),
+          SizedBox(width: double.infinity, child: OutlinedButton(
+            onPressed: auth.isAuthenticated ? _contact : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
+            child: const Text('💬 Contacter le propriétaire'),
+          )),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            onPressed: _showVisitPicker,
+            icon: const Icon(Icons.calendar_today, size: 14), label: const Text('Réserver une visite'),
+          )),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            onPressed: _shareWhatsApp,
+            icon: const Icon(Icons.share, size: 14), label: const Text('Partager sur WhatsApp'),
+          )),
+          const SizedBox(height: 8),
+          AdBanner(position: 'property_detail'),
+          if (_loadingExtra) ...[
+            const SizedBox(height: 12),
+            const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.gold))),
+          ],
+          if (_priceHistory.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('HISTORIQUE DES PRIX', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.gold)),
+              const SizedBox(height: 8),
+              ...(_priceHistory).take(5).map((h) {
+                final entry = h as Map<String, dynamic>;
+                return Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(children: [
+                  Text(entry['date'] ?? '', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                  const Spacer(),
+                  Text(formatUsd((entry['price_usd'] as num).toDouble()), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                ]));
+              }),
+            ]))),
+          ],
+          if (_communeInfo != null) ...[
+            const SizedBox(height: 12),
+            Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('QUARTIER', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.gold)),
+              const SizedBox(height: 8),
+              Text(_communeInfo!['commune'] ?? p.commune, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text(_communeInfo!['description'] ?? '', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, children: [
+                if (_communeInfo!['avg_price_usd'] != null) Text('💰 \$${(_communeInfo!['avg_price_usd'] as num).toStringAsFixed(0)}/m²', style: const TextStyle(fontSize: 10)),
+                if (_communeInfo!['security_rating'] != null) Text('🛡️ ${_communeInfo!['security_rating']}/5', style: const TextStyle(fontSize: 10)),
+                if (_communeInfo!['transport_rating'] != null) Text('🚌 ${_communeInfo!['transport_rating']}/5', style: const TextStyle(fontSize: 10)),
+              ]),
+            ]))),
+          ],
+          if (auth.isAuthenticated && p.owner != null) ...[
+            const SizedBox(height: 12),
+            Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('AVIS', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.gold)),
+              if (_reviewSent)
+                const Text('✓ Avis envoyé', style: TextStyle(color: AppColors.forest, fontSize: 11))
+              else ...[
+                const SizedBox(height: 8),
+                Row(children: List.generate(5, (i) => IconButton(
+                  icon: Icon(i < _rating ? Icons.star : Icons.star_border, color: AppColors.gold, size: 20),
+                  onPressed: () => setState(() => _rating = i + 1),
+                ))),
+                TextField(controller: _commentCtrl, decoration: const InputDecoration(hintText: 'Commentaire...', border: OutlineInputBorder()), maxLines: 2),
+                const SizedBox(height: 8),
+                ElevatedButton(onPressed: _sendReview, child: const Text('Envoyer')),
+              ],
+            ]))),
+          ],
         ],
       ),
     );

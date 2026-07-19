@@ -9,6 +9,7 @@ backups/
 backups/*.sql
 node_modules/
 dist/
+dist2/
 .next/
 build/
 coverage/
@@ -16,3 +17,13 @@ playwright-report/
 test-results/
 .dart_tool/
 android/.gradle
+*.log
+api/*.log
+api/api-*.log
+api/api_*.log
+api/api_*.txt
+api/body.json
+api/logs.txt
+api/src.express-backup/
+api/migrations.express-backup/
+api/tests.express-backup/

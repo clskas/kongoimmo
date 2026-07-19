@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { CompareProvider } from "@/contexts/CompareContext";
+import { SocketProvider } from "@/contexts/SocketContext";
+import { I18nProvider } from "@/i18n/context";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -22,7 +25,13 @@ export default function RootLayout({
   return (
     <html lang="fr">
       <body className="antialiased min-h-screen bg-sand text-ink">
-        <AuthProvider>{children}</AuthProvider>
+        <I18nProvider>
+          <AuthProvider>
+            <SocketProvider>
+              <CompareProvider>{children}</CompareProvider>
+            </SocketProvider>
+          </AuthProvider>
+        </I18nProvider>
       </body>
     </html>
   );

@@ -2,10 +2,12 @@ import Link from "next/link";
 import type { Property } from "@/lib/types";
 import { badgeLabel, badgeVariant, formatUsd, listingLabel } from "@/lib/format";
 import { Badge } from "./Badge";
+import { CompareToggle } from "./CompareToggle";
 
 type Props = {
   property: Property;
   compact?: boolean;
+  showCompare?: boolean;
 };
 
 export function PropertyCard({ property, compact }: Props) {
@@ -23,11 +25,12 @@ export function PropertyCard({ property, compact }: Props) {
         <div className="flex flex-1 flex-col justify-center p-2">
           <div className="text-[10px] font-semibold text-ink">{property.title}</div>
           <div className="text-[13px] font-bold text-gold">{formatUsd(property.priceUsd)}</div>
-          <div className="mt-1 flex flex-wrap gap-1">
+          <div className="mt-1 flex flex-wrap items-center gap-1">
             <Badge variant={badge} className="text-[7px]">
               {badgeLabel(property.verificationBadge)}
             </Badge>
             <span className="text-[8px] text-gray-500">📍 {property.commune}</span>
+            <CompareToggle propertyId={property.id} />
           </div>
         </div>
       </Link>
@@ -57,9 +60,12 @@ export function PropertyCard({ property, compact }: Props) {
         </div>
         <div className="flex items-center justify-between">
           <span className="text-[9px] text-gray-500">📍 {property.commune}</span>
-          <Badge variant={badge} className="text-[8px]">
-            {badgeLabel(property.verificationBadge)}
-          </Badge>
+          <div className="flex items-center gap-1">
+            <Badge variant={badge} className="text-[8px]">
+              {badgeLabel(property.verificationBadge)}
+            </Badge>
+            <CompareToggle propertyId={property.id} />
+          </div>
         </div>
       </div>
     </Link>

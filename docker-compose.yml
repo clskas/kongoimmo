@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: kongoimmo_dev
       POSTGRES_DB: kongoimmo
     ports:
-      - "5434:5432"
+      - "5436:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docs/database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql

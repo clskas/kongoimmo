@@ -1,0 +1,1317 @@
+openapi: 3.0.3
+info:
+  title: KongoImmo API
+  description: |
+    API REST de la plateforme immobilière KongoImmo pour la RD Congo (Kinshasa).
+
+    **Authentification :** JWT Bearer après vérification OTP téléphone.
+
+    **Environnement dev :** OTP mock (code affiché en console), Mobile Money simulé, taux BCC fixe.
+  version: 0.1.0
+  contact:
+    name: KongoImmo
+    url: https://kongoimmo.local
+servers:
+  - url: http://localhost:4000
+    description: Développement local
+tags:
+  - name: Santé
+  - name: Authentification
+  - name: Biens
+  - name: Favoris
+  - name: Conversations
+  - name: Escrow
+  - name: Vérifications
+  - name: Signalements
+  - name: Avis
+  - name: Tableau de bord
+  - name: Contrats locatifs
+  - name: Rapports
+  - name: Taux de change
+  - name: Uploads
+  - name: Publicités
+  - name: Administration
+  - name: Profil
+  - name: Images bien
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token JWT obtenu via POST /auth/otp/verify
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          example: Message d'erreur en français
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        phone:
+          type: string
+          example: "+243900000099"
+        role:
+          type: string
+          enum: [seeker, owner, agency, admin]
+    Property:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          example: Villa F4 — Gombe
+        description:
+          type: string
+        propertyType:
+          type: string
+          enum: [villa, apartment, house, office, land, commercial]
+        listingType:
+          type: string
+          enum: [rent, sale]
+        commune:
+          type: string
+          example: Gombe
+        addressDetail:
+          type: string
+        lat:
+          type: number
+          example: -4.3044
+        lng:
+          type: number
+          example: 15.3217
+        bedrooms:
+          type: integer
+        bathrooms:
+          type: integer
+        areaSqm:
+          type: number
+        priceUsd:
+          type: number
+          example: 1200
+        priceCdf:
+          type: number
+          nullable: true
+        amenities:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [draft, active, rented, sold, archived]
+        verificationBadge:
+          type: string
+          enum: [certified, identity_verified, pending, unverified, partner]
+        emoji:
+          type: string
+        viewCount:
+          type: integer
+        owner:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            initials:
+              type: string
+            rating:
+              type: number
+        createdAt:
+          type: string
+          format: date-time
+    EscrowTransaction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        property_id:
+          type: string
+        payer_id:
+          type: string
+        payee_id:
+          type: string
+        amount_usd:
+          type: number
+        amount_cdf:
+          type: number
+        status:
+          type: string
+          enum: [initiated, accepted, paid, keys_confirmed, released]
+        current_step:
+          type: integer
+          minimum: 1
+          maximum: 5
+        property_title:
+          type: string
+    Advertisement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        image_url:
+          type: string
+        link_url:
+          type: string
+        position:
+          type: string
+          enum: [home_banner, home_featured, search_banner, sidebar, property_detail]
+        status:
+          type: string
+          enum: [active, inactive, expired]
+        sort_order:
+          type: integer
+    PropertyImage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        sort_order:
+          type: integer
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: string
+        phone:
+          type: string
+        full_name:
+          type: string
+        role:
+          type: string
+        trust_level:
+          type: string
+        rating:
+          type: string
+        review_count:
+          type: integer
+        created_at:
+          type: string
+    AdminVerification:
+      type: object
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        user_name:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+        document_url:
+          type: string
+        created_at:
+          type: string
+    AdminProperty:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        commune:
+          type: string
+        property_type:
+          type: string
+        listing_type:
+          type: string
+        price_usd:
+          type: string
+        status:
+          type: string
+        verification_badge:
+          type: string
+        owner_name:
+          type: string
+
+paths:
+  /health:
+    get:
+      tags: [Santé]
+      summary: Vérifier l'état de l'API
+      description: Retourne le statut du service API.
+      responses:
+        "200":
+          description: API opérationnelle
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: kongoimmo-api
+              example:
+                status: ok
+                service: kongoimmo-api
+
+  /auth/otp/request:
+    post:
+      tags: [Authentification]
+      summary: Demander un code OTP
+      description: |
+        Envoie un code OTP à 6 chiffres par SMS au numéro fourni.
+        En développement (`OTP_MOCK=true`), le code est affiché dans la console API et renvoyé dans la réponse.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone:
+                  type: string
+                  example: "+243900000099"
+            example:
+              phone: "+243900000099"
+      responses:
+        "200":
+          description: Code OTP envoyé
+          content:
+            application/json:
+              example:
+                message: Code OTP envoyé
+                mock: "482917"
+        "400":
+          description: Numéro manquant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Numéro de téléphone requis
+
+  /auth/otp/verify:
+    post:
+      tags: [Authentification]
+      summary: Vérifier le code OTP
+      description: Valide le code OTP et retourne un JWT. Crée le compte utilisateur si inexistant (rôle `seeker`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, code]
+              properties:
+                phone:
+                  type: string
+                code:
+                  type: string
+                  example: "482917"
+            example:
+              phone: "+243900000099"
+              code: "482917"
+      responses:
+        "200":
+          description: Authentification réussie
+          content:
+            application/json:
+              example:
+                token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                user:
+                  id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                  phone: "+243900000099"
+                  role: seeker
+        "401":
+          description: Code invalide ou expiré
+          content:
+            application/json:
+              example:
+                error: Code OTP invalide ou expiré
+
+  /properties:
+    get:
+      tags: [Biens]
+      summary: Lister les biens actifs
+      description: Recherche avec filtres optionnels. Auth optionnelle (Bearer).
+      parameters:
+        - name: commune
+          in: query
+          schema:
+            type: string
+          description: Filtrer par commune (recherche partielle)
+        - name: type
+          in: query
+          schema:
+            type: string
+          description: Type de bien (villa, apartment, etc.)
+        - name: listingType
+          in: query
+          schema:
+            type: string
+          description: "Location ou Vente (converti en rent/sale)"
+        - name: budgetMax
+          in: query
+          schema:
+            type: number
+          description: Prix maximum en USD
+        - name: bedrooms
+          in: query
+          schema:
+            type: integer
+          description: Nombre minimum de chambres
+        - name: amenities
+          in: query
+          schema:
+            type: string
+          description: Liste séparée par virgules
+        - name: verified
+          in: query
+          schema:
+            type: string
+            enum: ["true"]
+          description: Uniquement les biens certifiés
+      responses:
+        "200":
+          description: Liste des biens
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Property"
+    post:
+      tags: [Biens]
+      summary: Publier un bien
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              title: Appartement T3 — Limete
+              description: Proche avenue, sécurisé
+              propertyType: apartment
+              listingType: rent
+              commune: Limete
+              addressDetail: Av. Lumumba n°12
+              lat: -4.325
+              lng: 15.312
+              bedrooms: 3
+              bathrooms: 2
+              areaSqm: 95
+              priceUsd: 450
+              amenities: [parking, gardien]
+              emoji: "🏢"
+      responses:
+        "201":
+          description: Bien créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Property"
+        "401":
+          description: Non authentifié
+
+  /properties/nearby:
+    get:
+      tags: [Biens]
+      summary: Biens à proximité (PostGIS)
+      description: Recherche géospatiale dans un rayon autour d'un point GPS.
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema:
+            type: number
+          example: -4.3044
+        - name: lng
+          in: query
+          required: true
+          schema:
+            type: number
+          example: 15.3217
+        - name: radius
+          in: query
+          schema:
+            type: number
+            default: 5000
+          description: Rayon en mètres
+      responses:
+        "200":
+          description: Biens triés par distance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Property"
+        "400":
+          description: Coordonnées manquantes
+          content:
+            application/json:
+              example:
+                error: lat et lng requis
+
+  /properties/{id}:
+    get:
+      tags: [Biens]
+      summary: Détail d'un bien
+      description: Incrémente le compteur de vues.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Détail du bien
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Property"
+        "404":
+          description: Bien introuvable
+    put:
+      tags: [Biens]
+      summary: Modifier un bien
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            example:
+              title: Villa F4 — Gombe (mise à jour)
+              priceUsd: 1250
+              status: active
+      responses:
+        "200":
+          description: Bien mis à jour
+        "403":
+          description: Non autorisé (pas propriétaire)
+        "404":
+          description: Bien introuvable
+    delete:
+      tags: [Biens]
+      summary: Archiver un bien
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Bien archivé
+          content:
+            application/json:
+              example:
+                message: Bien archivé
+
+  /favorites:
+    get:
+      tags: [Favoris]
+      summary: Mes favoris
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Liste des biens favoris
+    post:
+      tags: [Favoris]
+      summary: Ajouter aux favoris
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            example:
+              propertyId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+      responses:
+        "201":
+          description: Ajouté
+          content:
+            application/json:
+              example:
+                message: Ajouté aux favoris
+
+  /favorites/{propertyId}:
+    delete:
+      tags: [Favoris]
+      summary: Retirer des favoris
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: propertyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Retiré
+          content:
+            application/json:
+              example:
+                message: Retiré des favoris
+
+  /conversations:
+    get:
+      tags: [Conversations]
+      summary: Mes conversations
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Conversations avec dernier message
+    post:
+      tags: [Conversations]
+      summary: Démarrer une conversation
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            example:
+              propertyId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+              recipientId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+      responses:
+        "201":
+          description: Conversation créée
+          content:
+            application/json:
+              example:
+                id: "c3d4e5f6-a7b8-9012-cdef-123456789012"
+
+  /conversations/{id}/messages:
+    get:
+      tags: [Conversations]
+      summary: Messages d'une conversation
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Liste chronologique des messages
+    post:
+      tags: [Conversations]
+      summary: Envoyer un message
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            example:
+              body: Bonjour, le bien est-il toujours disponible ?
+      responses:
+        "201":
+          description: Message envoyé
+
+  /escrow/transactions:
+    get:
+      tags: [Escrow]
+      summary: Mes transactions escrow
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Transactions où l'utilisateur est payeur ou bénéficiaire
+    post:
+      tags: [Escrow]
+      summary: Initier une transaction escrow
+      description: |
+        Démarre le flux en 5 étapes : initiated → accepted → paid → keys_confirmed → released.
+        Mobile Money simulé en dev via POST .../advance.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            example:
+              propertyId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+              payeeId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+              amountUsd: 1200
+      responses:
+        "201":
+          description: Transaction initiée (étape 1)
+
+  /escrow/transactions/{id}/advance:
+    post:
+      tags: [Escrow]
+      summary: Avancer d'une étape escrow
+      description: Simule le paiement Mobile Money et les confirmations en développement.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Étape suivante
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EscrowTransaction"
+
+  /verifications/identity:
+    post:
+      tags: [Vérifications]
+      summary: Soumettre vérification CNI
+      description: En dev, auto-approuvé et niveau de confiance passé à 1.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            example:
+              documentUrl: mock://cni-upload.jpg
+      responses:
+        "201":
+          description: Demande enregistrée
+          content:
+            application/json:
+              example:
+                message: Vérification identité soumise
+
+  /verifications/property:
+    post:
+      tags: [Vérifications]
+      summary: Certifier un bien (titre foncier)
+      description: En dev, auto-approuvé ; badge `certified` et niveau de confiance 2.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            example:
+              propertyId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+              documentUrl: mock://title-deed.pdf
+      responses:
+        "201":
+          description: Demande enregistrée
+
+  /verifications/me:
+    get:
+      tags: [Vérifications]
+      summary: Mon niveau de confiance et historique
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Niveau 0–3 et liste des vérifications
+          content:
+            application/json:
+              example:
+                trustLevel: 1
+                verifications: []
+
+  /reports:
+    get:
+      tags: [Signalements]
+      summary: Lister les signalements (admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Liste des signalements
+        "403":
+          description: Réservé aux administrateurs
+    post:
+      tags: [Signalements]
+      summary: Signaler une arnaque ou un abus
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            example:
+              propertyId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+              reportedUserId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+              reason: fraud
+              description: Photos volées sur une autre annonce
+      responses:
+        "201":
+          description: Signalement enregistré
+          content:
+            application/json:
+              example:
+                message: Signalement enregistré
+
+  /reviews:
+    post:
+      tags: [Avis]
+      summary: Laisser un avis
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            example:
+              revieweeId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+              propertyId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+              rating: 5
+              comment: Propriétaire sérieux, bien conforme
+      responses:
+        "201":
+          description: Avis publié
+
+  /reviews/user/{userId}:
+    get:
+      tags: [Avis]
+      summary: Avis reçus par un utilisateur
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Liste des avis
+
+  /dashboard/owner:
+    get:
+      tags: [Tableau de bord]
+      summary: Tableau de bord propriétaire
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Revenus, occupation, liste des biens
+          content:
+            application/json:
+              example:
+                monthlyRevenue: 2400
+                pendingPayments: 450
+                occupancyRate: 75
+                vacantProperties: 1
+                properties: []
+
+  /dashboard/agency:
+    get:
+      tags: [Tableau de bord]
+      summary: Tableau de bord agence
+      description: Retourne des données démo si l'utilisateur n'est pas une agence enregistrée.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Statistiques agence
+          content:
+            application/json:
+              example:
+                companyName: Immo Congo SARL
+                partnerTier: gold
+                portfolioCount: 47
+                monthlyTransactions: 12
+                monthlyRevenueUsd: 8400
+                clientRating: 4.9
+                recentProperties: []
+
+  /rental-contracts:
+    get:
+      tags: [Contrats locatifs]
+      summary: Mes contrats locatifs
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Contrats en tant que propriétaire ou locataire
+    post:
+      tags: [Contrats locatifs]
+      summary: Créer un contrat
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            example:
+              propertyId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+              tenantId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+              monthlyRentUsd: 450
+              startDate: "2026-01-01"
+              endDate: "2027-01-01"
+      responses:
+        "201":
+          description: Contrat créé
+
+  /rental-contracts/{id}:
+    put:
+      tags: [Contrats locatifs]
+      summary: Mettre à jour un contrat
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            example:
+              status: active
+              paymentStatus: paid
+      responses:
+        "200":
+          description: Contrat mis à jour
+    delete:
+      tags: [Contrats locatifs]
+      summary: Terminer un contrat
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Contrat terminé
+          content:
+            application/json:
+              example:
+                message: Contrat terminé
+
+  /reports/monthly:
+    get:
+      tags: [Rapports]
+      summary: Rapport mensuel (mock PDF)
+      description: |
+        **Bientôt en production :** génération PDF réelle.
+        Actuellement retourne des métadonnées JSON mock.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: month
+          in: query
+          schema:
+            type: string
+            example: "2026-06"
+      responses:
+        "200":
+          description: Métadonnées du rapport mock
+          content:
+            application/json:
+              example:
+                type: application/pdf
+                mock: true
+                filename: rapport-2026-06.pdf
+                message: Rapport mensuel PDF (mock) — en production, génération PDF réelle
+                summary:
+                  month: "2026-06"
+                  totalRevenue: 2400
+                  propertyCount: 3
+                  paidCount: 2
+                  lateCount: 1
+
+  /exchange-rate:
+    get:
+      tags: [Taux de change]
+      summary: Taux USD → CDF
+      description: Taux mock BCC en développement (2800 CDF/USD par défaut).
+      responses:
+        "200":
+          description: Dernier taux enregistré
+          content:
+            application/json:
+              example:
+                from: USD
+                to: CDF
+                rate: 2800
+                source: BCC (mock)
+                fetchedAt: "2026-06-06T10:00:00.000Z"
+
+  /uploads/property-image:
+    post:
+      tags: [Uploads]
+      summary: Upload photo de bien (stub Cloudinary)
+      description: |
+        **Bientôt :** upload réel via Cloudinary.
+        Retourne actuellement une URL mock signée.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            example:
+              propertyId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+              filename: salon.jpg
+      responses:
+        "200":
+          description: URL mock générée
+          content:
+            application/json:
+              example:
+                message: Upload stub — configurez CLOUDINARY_* pour un upload réel
+                url: https://res.cloudinary.com/kongoimmo-dev/image/upload/v1/properties/.../salon.jpg
+                stub: true
+        "400":
+          description: propertyId manquant
+
+  /properties/{propertyId}/images:
+    get:
+      tags: [Images bien]
+      summary: Photos d'un bien
+      parameters:
+        - name: propertyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Liste des images
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PropertyImage"
+    post:
+      tags: [Images bien]
+      summary: Ajouter une photo
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: propertyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Image ajoutée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertyImage"
+        "401":
+          description: Non authentifié
+
+  /properties/{propertyId}/images/{imageId}:
+    delete:
+      tags: [Images bien]
+      summary: Supprimer une photo
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: propertyId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: imageId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Image supprimée
+        "403":
+          description: Pas propriétaire du bien
+        "404":
+          description: Image introuvable
+
+  /advertisements:
+    get:
+      tags: [Publicités]
+      summary: Publicités actives par position
+      parameters:
+        - name: position
+          in: query
+          schema:
+            type: string
+          description: Filtrer par emplacement
+      responses:
+        "200":
+          description: Liste des publicités
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Advertisement"
+    post:
+      tags: [Publicités]
+      summary: Créer une publicité
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                image_url:
+                  type: string
+                link_url:
+                  type: string
+                position:
+                  type: string
+                sort_order:
+                  type: integer
+      responses:
+        "201":
+          description: Publicité créée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Advertisement"
+        "403":
+          description: Réservé aux administrateurs
+
+  /advertisements/all:
+    get:
+      tags: [Publicités]
+      summary: Toutes les publicités (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Liste complète
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Advertisement"
+        "403":
+          description: Réservé aux administrateurs
+
+  /advertisements/{id}:
+    put:
+      tags: [Publicités]
+      summary: Modifier une publicité
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Publicité mise à jour
+        "403":
+          description: Réservé aux administrateurs
+    delete:
+      tags: [Publicités]
+      summary: Supprimer une publicité
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Publicité supprimée
+        "403":
+          description: Réservé aux administrateurs
+
+  /users/me:
+    get:
+      tags: [Profil]
+      summary: Mon profil
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Informations du profil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+    put:
+      tags: [Profil]
+      summary: Mettre à jour mon profil
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                avatarInitials:
+                  type: string
+      responses:
+        "200":
+          description: Profil mis à jour
+
+  /admin/users:
+    get:
+      tags: [Administration]
+      summary: Liste des utilisateurs
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Tous les utilisateurs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+        "403":
+          description: Réservé aux administrateurs
+
+  /admin/users/{id}:
+    put:
+      tags: [Administration]
+      summary: Modifier un utilisateur
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Utilisateur mis à jour
+        "403":
+          description: Réservé aux administrateurs
+
+  /admin/verifications:
+    get:
+      tags: [Administration]
+      summary: Liste des vérifications
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Toutes les vérifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminVerification"
+        "403":
+          description: Réservé aux administrateurs
+
+  /admin/verifications/{id}:
+    put:
+      tags: [Administration]
+      summary: Approuver/rejeter vérification
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Vérification mise à jour
+        "403":
+          description: Réservé aux administrateurs
+
+  /admin/properties:
+    get:
+      tags: [Administration]
+      summary: Liste de tous les biens
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Tous les biens (admin)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminProperty"
+        "403":
+          description: Réservé aux administrateurs
+
+  /admin/properties/{id}:
+    put:
+      tags: [Administration]
+      summary: Modérer un bien
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bien mis à jour
+        "403":
+          description: Réservé aux administrateurs
+
+  /reports/{id}/status:
+    put:
+      tags: [Signalements]
+      summary: Mettre à jour le statut d'un signalement
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+      responses:
+        "200":
+          description: Statut mis à jour
+        "403":
+          description: Réservé aux administrateurs

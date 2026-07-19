@@ -1,0 +1,58 @@
+# Staging compose — same images, different ports + separate DB volume.
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: kongoimmo-db-staging
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-kongoimmo_staging}
+    volumes:
+      - pgdata_staging:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-kongoimmo_staging}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kongoimmo-staging
+
+  api:
+    image: ${DOCKERHUB_USERNAME}/kongoimmo-api:${KONGOIMMO_IMAGE_TAG:-latest}
+    container_name: kongoimmo-api-staging
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env.staging
+    environment:
+      NODE_ENV: staging
+      PORT: 4001
+    ports:
+      - "${STAGING_API_PORT:-4001}:4001"
+    networks:
+      - kongoimmo-staging
+
+  web:
+    image: ${DOCKERHUB_USERNAME}/kongoimmo-web:${KONGOIMMO_IMAGE_TAG:-latest}
+    container_name: kongoimmo-web-staging
+    restart: unless-stopped
+    depends_on:
+      - api
+    env_file:
+      - .env.staging
+    environment:
+      NODE_ENV: staging
+    ports:
+      - "${STAGING_WEB_PORT:-3001}:3000"
+    networks:
+      - kongoimmo-staging
+
+volumes:
+  pgdata_staging:
+
+networks:
+  kongoimmo-staging:
+    driver: bridge

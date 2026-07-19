@@ -29,6 +29,10 @@ tags:
   - name: Rapports
   - name: Taux de change
   - name: Uploads
+  - name: Publicités
+  - name: Administration
+  - name: Profil
+  - name: Images bien
 
 components:
   securitySchemes:
@@ -148,6 +152,93 @@ components:
           minimum: 1
           maximum: 5
         property_title:
+          type: string
+    Advertisement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        image_url:
+          type: string
+        link_url:
+          type: string
+        position:
+          type: string
+          enum: [home_banner, home_featured, search_banner, sidebar, property_detail]
+        status:
+          type: string
+          enum: [active, inactive, expired]
+        sort_order:
+          type: integer
+    PropertyImage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        sort_order:
+          type: integer
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: string
+        phone:
+          type: string
+        full_name:
+          type: string
+        role:
+          type: string
+        trust_level:
+          type: string
+        rating:
+          type: string
+        review_count:
+          type: integer
+        created_at:
+          type: string
+    AdminVerification:
+      type: object
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        user_name:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+        document_url:
+          type: string
+        created_at:
+          type: string
+    AdminProperty:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        commune:
+          type: string
+        property_type:
+          type: string
+        listing_type:
+          type: string
+        price_usd:
+          type: string
+        status:
+          type: string
+        verification_badge:
+          type: string
+        owner_name:
           type: string
 
 paths:
@@ -642,6 +733,20 @@ paths:
                 verifications: []
 
   /reports:
+    get:
+      tags: [Signalements]
+      summary: Lister les signalements (admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Liste des signalements
+        "403":
+          description: Réservé aux administrateurs
     post:
       tags: [Signalements]
       summary: Signaler une arnaque ou un abus
@@ -869,3 +974,344 @@ paths:
                 stub: true
         "400":
           description: propertyId manquant
+
+  /properties/{propertyId}/images:
+    get:
+      tags: [Images bien]
+      summary: Photos d'un bien
+      parameters:
+        - name: propertyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Liste des images
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PropertyImage"
+    post:
+      tags: [Images bien]
+      summary: Ajouter une photo
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: propertyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Image ajoutée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertyImage"
+        "401":
+          description: Non authentifié
+
+  /properties/{propertyId}/images/{imageId}:
+    delete:
+      tags: [Images bien]
+      summary: Supprimer une photo
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: propertyId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: imageId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Image supprimée
+        "403":
+          description: Pas propriétaire du bien
+        "404":
+          description: Image introuvable
+
+  /advertisements:
+    get:
+      tags: [Publicités]
+      summary: Publicités actives par position
+      parameters:
+        - name: position
+          in: query
+          schema:
+            type: string
+          description: Filtrer par emplacement
+      responses:
+        "200":
+          description: Liste des publicités
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Advertisement"
+    post:
+      tags: [Publicités]
+      summary: Créer une publicité
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                image_url:
+                  type: string
+                link_url:
+                  type: string
+                position:
+                  type: string
+                sort_order:
+                  type: integer
+      responses:
+        "201":
+          description: Publicité créée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Advertisement"
+        "403":
+          description: Réservé aux administrateurs
+
+  /advertisements/all:
+    get:
+      tags: [Publicités]
+      summary: Toutes les publicités (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Liste complète
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Advertisement"
+        "403":
+          description: Réservé aux administrateurs
+
+  /advertisements/{id}:
+    put:
+      tags: [Publicités]
+      summary: Modifier une publicité
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Publicité mise à jour
+        "403":
+          description: Réservé aux administrateurs
+    delete:
+      tags: [Publicités]
+      summary: Supprimer une publicité
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Publicité supprimée
+        "403":
+          description: Réservé aux administrateurs
+
+  /users/me:
+    get:
+      tags: [Profil]
+      summary: Mon profil
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Informations du profil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+    put:
+      tags: [Profil]
+      summary: Mettre à jour mon profil
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                avatarInitials:
+                  type: string
+      responses:
+        "200":
+          description: Profil mis à jour
+
+  /admin/users:
+    get:
+      tags: [Administration]
+      summary: Liste des utilisateurs
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Tous les utilisateurs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+        "403":
+          description: Réservé aux administrateurs
+
+  /admin/users/{id}:
+    put:
+      tags: [Administration]
+      summary: Modifier un utilisateur
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Utilisateur mis à jour
+        "403":
+          description: Réservé aux administrateurs
+
+  /admin/verifications:
+    get:
+      tags: [Administration]
+      summary: Liste des vérifications
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Toutes les vérifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminVerification"
+        "403":
+          description: Réservé aux administrateurs
+
+  /admin/verifications/{id}:
+    put:
+      tags: [Administration]
+      summary: Approuver/rejeter vérification
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Vérification mise à jour
+        "403":
+          description: Réservé aux administrateurs
+
+  /admin/properties:
+    get:
+      tags: [Administration]
+      summary: Liste de tous les biens
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Tous les biens (admin)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminProperty"
+        "403":
+          description: Réservé aux administrateurs
+
+  /admin/properties/{id}:
+    put:
+      tags: [Administration]
+      summary: Modérer un bien
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bien mis à jour
+        "403":
+          description: Réservé aux administrateurs
+
+  /reports/{id}/status:
+    put:
+      tags: [Signalements]
+      summary: Mettre à jour le statut d'un signalement
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+      responses:
+        "200":
+          description: Statut mis à jour
+        "403":
+          description: Réservé aux administrateurs

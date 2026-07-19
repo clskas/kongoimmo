@@ -1,10 +1,10 @@
 import request from 'supertest';
-import type { Application } from 'express';
-import { signToken } from '../../src/middleware/auth';
+import type { Server } from 'http';
+import { signToken } from '../../src/auth/auth.guard';
 import { SEED } from './constants';
 
 export async function loginViaOtp(
-  app: Application,
+  app: Server,
   phone: string
 ): Promise<{ token: string; user: { id: string; phone: string; role: string } }> {
   const otpRes = await request(app)
@@ -25,11 +25,12 @@ export async function loginViaOtp(
   return verifyRes.body;
 }
 
-export function tokenForSeedUser(role: 'owner' | 'seeker' | 'agency'): string {
+export function tokenForSeedUser(role: 'owner' | 'seeker' | 'agency' | 'admin'): string {
   const map = {
     owner: { id: SEED.ownerId, phone: SEED.ownerPhone, role: 'owner' },
     seeker: { id: SEED.seekerId, phone: SEED.seekerPhone, role: 'seeker' },
     agency: { id: SEED.agencyId, phone: SEED.agencyPhone, role: 'agency' },
+    admin: { id: SEED.adminId, phone: SEED.adminPhone, role: 'admin' },
   };
   return signToken(map[role]);
 }

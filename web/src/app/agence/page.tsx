@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Badge } from "@/components/Badge";
 import { Button } from "@/components/Button";
-import { RequireAuth } from "@/components/RequireAuth";
+import { RequireRole } from "@/components/RequireRole";
 import { StatCard } from "@/components/StatCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { getAgencyDashboard } from "@/lib/api";
@@ -107,9 +107,9 @@ export default function AgencePage() {
       title="Dashboard Agence"
       showNav={false}
     >
-      <RequireAuth>
+      <RequireRole roles={["agency", "admin"]}>
         <AgenceContent />
-      </RequireAuth>
+      </RequireRole>
     </AppShell>
   );
 }

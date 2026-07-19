@@ -1,5 +1,5 @@
-import { pool } from '../src/db';
+import { closeTestApp } from './helpers/app';
 
 export default async function globalTeardown(): Promise<void> {
-  await pool.end();
+  await closeTestApp();
 }

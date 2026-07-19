@@ -4,13 +4,13 @@ Plateforme immobilière de confiance pour la RD Congo — Kinshasa.
 
 ![KongoImmo](web/public/kongoimmologo.png)
 
-**Stack:** Node.js + Express · Next.js 14 · Flutter 3 · PostgreSQL + PostGIS
+**Stack:** Node.js + NestJS · Next.js 14 · Flutter 3 · PostgreSQL + PostGIS
 
 ## Structure
 
 ```
 KongoImmo/
-├── api/              # REST API (Express + TypeScript)
+├── api/              # REST API (NestJS + TypeScript)
 ├── web/              # Web app (Next.js 14 + Tailwind)
 ├── mobile/           # App mobile (Flutter, Android-first)
 ├── backups/          # Dumps PostgreSQL (gitignored)
@@ -43,7 +43,7 @@ KongoImmo/
 docker compose up -d
 ```
 
-PostgreSQL + PostGIS sur `localhost:5434`.
+PostgreSQL + PostGIS sur `localhost:5436`.
 
 ### 2. API
 

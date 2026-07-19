@@ -1,9 +1,14 @@
 import request from 'supertest';
-import { createApp } from '../../src/app';
+import type { Server } from 'http';
+import { setupTestApp } from '../helpers/app';
 import { authHeader, tokenForSeedUser } from '../helpers/auth';
 import { SEED } from '../helpers/constants';
 
-const app = createApp();
+let app: Server;
+
+beforeAll(async () => {
+  app = await setupTestApp();
+}, 60000);
 
 describe('Régression — Properties', () => {
   it('GET /properties retourne une liste paginée', async () => {

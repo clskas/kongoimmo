@@ -10,11 +10,13 @@ cd "$PROJECT_ROOT"
 : "${KONGOIMMO_IMAGE_TAG:?Set KONGOIMMO_IMAGE_TAG (use git SHA tag from CI)}"
 
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
+DOTENV_FILE="${DOTENV_FILE:-.env}"
 
-if [[ -f .env ]]; then
+if [[ -f "$DOTENV_FILE" ]]; then
   set -a
   # shellcheck disable=SC1091
-  source .env
+  # shellcheck source=/dev/null
+  source "$DOTENV_FILE"
   set +a
 fi
 

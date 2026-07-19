@@ -8,7 +8,7 @@ Guide pas à pas pour lancer et vérifier l’ensemble de la stack en développe
 - **Node.js** 20+
 - **Flutter** 3.x (optionnel, pour le mobile)
 
-## 1. Base de données (port 5434)
+## 1. Base de données (port 5436)
 
 À la racine du projet :
 
@@ -23,7 +23,7 @@ Vérification :
 docker compose ps
 ```
 
-PostgreSQL écoute sur **`127.0.0.1:5434`**. Le schéma et les données de démo sont chargés automatiquement (`docs/database/schema.sql` + `seed.sql`).
+PostgreSQL écoute sur **`127.0.0.1:5436`**. Le schéma et les données de démo sont chargés automatiquement (`docs/database/schema.sql` + `seed.sql`).
 
 ## 2. API (port 4000)
 
@@ -135,22 +135,46 @@ flutter run -d R3CN70C59KF --dart-define=API_URL=http://<IP-LAN-PC>:4000
 docker compose --profile test up -d postgres-test
 cd api
 npm run test:db:init
-npm test
+npm run test:ci
 ```
 
 Base de test : port **5435**.
 
-### Web (Playwright E2E)
+## 8. Matrice US — démo locale (juillet 2026)
+
+| Epic | Stories | Statut démo locale |
+|------|---------|--------------------|
+| EPIC 1 Recherche | US-01…04 | **OK** — filtres, carte, USD/CDF |
+| EPIC 1 suite | US-05 favoris | **OK** (alertes push : mock / non livré) |
+| EPIC 1 suite | US-06 offline | **KO** — hors scope démo |
+| EPIC 2 Annonces | US-07…11 | **OK** — publier / stats vues |
+| EPIC 3 Confiance | US-12…16 | **OK (mock)** — auto-approve si `OTP_MOCK=true` |
+| EPIC 4 Escrow | US-17…19 | **OK (simulé)** — 5 étapes sans Mobile Money réel |
+| EPIC 4 suite | US-20 PDF / US-21 litige | **Partiel / KO** |
+| EPIC 5 Gestion | US-22, 24, 26 | **OK** — dashboards, contrats |
+| EPIC 5 suite | US-23 rappels / US-25 vacance | **Partiel** |
+| EPIC 6 Comms | US-27, 28, 30 | **OK** — chat, visites, FAQ (lingala partiel) |
+| EPIC 6 suite | US-29 WhatsApp support | **Partiel** — partage WA OK, support dédié non |
+
+**Mocks assumés en local :** SMS OTP, Cloudinary (upload disque), Mobile Money, auto-approbation vérifications.
+
+**Stack locale :** Postgres `5436` · API Nest `4000` · Web `3000` · `OTP_MOCK=true` · `SERDIPAY_MOCK=true`.
+
+## 8b. Seed E2E (données mock riches)
+
+Après migrations :
 
 ```bash
-cd web
-npx playwright install chromium
-npm run test:e2e
+cd api
+npm run db:migrate
+npm run seed:e2e
 ```
 
-Playwright peut démarrer API (4001) et Web (3001) automatiquement. Voir [testing.md](testing.md) pour les variables avancées.
+Charge utilisateurs tous rôles, biens Kinshasa (`lat`/`lng`), plans, abonnements, escrow, contrats, pubs, signalements (`docs/database/seed-e2e.sql`).
 
-## 8. Arrêt des services
+Téléphones : `+243900000001` owner … `005` admin … `006` agency.
+
+## 9. Arrêt des services
 
 ```bash
 docker compose down
@@ -162,9 +186,10 @@ Arrêtez les terminaux `npm run dev` (API et Web) avec `Ctrl+C`.
 
 | Problème | Piste |
 |----------|-------|
-| Web sans biens | Vérifier API + Docker (`GET /health`, port 5434) |
+| Web sans biens | Vérifier API + Docker (`GET /health`, port 5436) |
 | OTP refusé | Code expiré (10 min) — refaire `/auth/otp/request` |
 | Mobile ne joint pas l’API | Vérifier `API_URL` et pare-feu Windows |
-| Port 5434 occupé | `docker compose down` puis relancer |
+| Port 5436 occupé | `docker compose down` puis relancer |
+| `nest start --watch` dist incomplet | `npx tsc -p tsconfig.json` puis `node dist/main.js` |
 
 Documentation complémentaire : [testing.md](testing.md) · [devsecops.md](devsecops.md)

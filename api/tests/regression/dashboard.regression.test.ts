@@ -1,8 +1,13 @@
 import request from 'supertest';
-import { createApp } from '../../src/app';
+import type { Server } from 'http';
+import { setupTestApp } from '../helpers/app';
 import { authHeader, tokenForSeedUser } from '../helpers/auth';
 
-const app = createApp();
+let app: Server;
+
+beforeAll(async () => {
+  app = await setupTestApp();
+}, 60000);
 
 describe('Régression — Dashboard', () => {
   it('dashboard propriétaire retourne revenus et biens', async () => {

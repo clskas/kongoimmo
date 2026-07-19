@@ -1,14 +1,19 @@
 import request from 'supertest';
-import { createApp } from '../../src/app';
+import type { Server } from 'http';
+import { setupTestApp } from '../helpers/app';
 import { authHeader, tokenForSeedUser } from '../helpers/auth';
 import { SEED } from '../helpers/constants';
-
-const app = createApp();
 
 const STEPS = ['initiated', 'accepted', 'paid', 'keys_confirmed', 'released'] as const;
 
 describe('Régression — Escrow (machine à 5 étapes)', () => {
+  let app: Server;
   const payerToken = tokenForSeedUser('seeker');
+  const payeeToken = tokenForSeedUser('owner');
+
+  beforeAll(async () => {
+    app = await setupTestApp();
+  }, 60000);
 
   it('parcours complet initiate → release', async () => {
     const createRes = await request(app)
@@ -25,17 +30,43 @@ describe('Régression — Escrow (machine à 5 étapes)', () => {
     expect(createRes.body.status).toBe('initiated');
     expect(createRes.body.current_step).toBe(1);
 
-    let current = createRes.body;
-    for (let step = 2; step <= 5; step++) {
-      const advanceRes = await request(app)
+    // step 1→2: payee accepts
+    let current = (
+      await request(app)
+        .post(`/escrow/transactions/${txId}/advance`)
+        .set(authHeader(payeeToken))
+        .expect(201)
+    ).body;
+    expect(current.current_step).toBe(2);
+    expect(current.status).toBe(STEPS[1]);
+
+    // step 2→3: payer pays
+    current = (
+      await request(app)
         .post(`/escrow/transactions/${txId}/advance`)
         .set(authHeader(payerToken))
-        .expect(200);
-      current = advanceRes.body;
-      expect(current.current_step).toBe(step);
-      expect(current.status).toBe(STEPS[step - 1]);
-    }
+        .expect(201)
+    ).body;
+    expect(current.current_step).toBe(3);
+    expect(current.status).toBe(STEPS[2]);
 
+    // step 3→4: payee confirms keys
+    current = (
+      await request(app)
+        .post(`/escrow/transactions/${txId}/advance`)
+        .set(authHeader(payeeToken))
+        .expect(201)
+    ).body;
+    expect(current.current_step).toBe(4);
+    expect(current.status).toBe(STEPS[3]);
+
+    // step 4→5: release (payer or payee)
+    current = (
+      await request(app)
+        .post(`/escrow/transactions/${txId}/advance`)
+        .set(authHeader(payerToken))
+        .expect(201)
+    ).body;
     expect(current.status).toBe('released');
     expect(current.current_step).toBe(5);
   });

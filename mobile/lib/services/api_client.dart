@@ -1,7 +1,5 @@
 import 'dart:convert';
-
 import 'package:http/http.dart' as http;
-
 import '../config/api_config.dart';
 import '../models/property.dart';
 import '../models/user_verification.dart';
@@ -10,16 +8,13 @@ import 'auth_service.dart';
 class ApiException implements Exception {
   final String message;
   final int? statusCode;
-
   const ApiException(this.message, {this.statusCode});
-
   @override
   String toString() => message;
 }
 
 class ApiClient {
   final http.Client _client;
-
   ApiClient({http.Client? client}) : _client = client ?? http.Client();
 
   Uri _uri(String path, [Map<String, String>? query]) {
@@ -35,10 +30,7 @@ class ApiClient {
     return headers;
   }
 
-  Future<T> _handleResponse<T>(
-    http.Response res,
-    T Function(dynamic) parse,
-  ) async {
+  Future<T> _handleResponse<T>(http.Response res, T Function(dynamic) parse) async {
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return parse(jsonDecode(res.body));
     }
@@ -59,16 +51,10 @@ class ApiClient {
         final list = data is Map<String, dynamic> && data['data'] != null
             ? data['data'] as List<dynamic>
             : data as List<dynamic>;
-        return list
-            .map((e) => Property.fromJson(e as Map<String, dynamic>))
-            .toList();
+        return list.map((e) => Property.fromJson(e as Map<String, dynamic>)).toList();
       });
-    } on ApiException {
-      rethrow;
-    } catch (_) {
-      throw const ApiException(
-        'Impossible de joindre l\'API. Vérifiez que le serveur est démarré.',
-      );
+    } on ApiException { rethrow; } catch (_) {
+      throw const ApiException('Impossible de joindre l\'API.');
     }
   }
 
@@ -78,29 +64,263 @@ class ApiClient {
           .get(_uri('/properties/$id'), headers: await _headers())
           .timeout(const Duration(seconds: 15));
       return _handleResponse(res, (data) => Property.fromJson(data as Map<String, dynamic>));
-    } on ApiException {
-      rethrow;
-    } catch (_) {
-      throw const ApiException(
-        'Impossible de joindre l\'API. Vérifiez que le serveur est démarré.',
-      );
+    } on ApiException { rethrow; } catch (_) {
+      throw const ApiException('Impossible de joindre l\'API.');
     }
   }
 
   Future<UserVerification?> getUserVerification() async {
     final token = await AuthService.getToken();
     if (token == null) return null;
-
     try {
       final res = await _client
           .get(_uri('/verifications/me'), headers: await _headers(auth: true))
           .timeout(const Duration(seconds: 15));
-      return _handleResponse(
-        res,
-        (data) => UserVerification.fromJson(data as Map<String, dynamic>),
-      );
-    } catch (_) {
-      return null;
-    }
+      return _handleResponse(res, (data) => UserVerification.fromJson(data as Map<String, dynamic>));
+    } catch (_) { return null; }
+  }
+
+  Future<Map<String, dynamic>> getOwnerDashboard() async {
+    final res = await _client
+        .get(_uri('/dashboard/owner'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<List<dynamic>> getEscrowTransactions() async {
+    final res = await _client
+        .get(_uri('/escrow/transactions'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<Map<String, dynamic>> createEscrowTransaction(Map<String, dynamic> body) async {
+    final res = await _client
+        .post(_uri('/escrow/transactions'), headers: await _headers(auth: true), body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> advanceEscrow(String id) async {
+    final res = await _client
+        .post(_uri('/escrow/transactions/$id/advance'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> createProperty(Map<String, dynamic> data) async {
+    final res = await _client
+        .post(_uri('/properties'), headers: await _headers(auth: true), body: jsonEncode(data))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (d) => d as Map<String, dynamic>);
+  }
+
+  Future<List<dynamic>> getConversations() async {
+    final res = await _client
+        .get(_uri('/conversations'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<Map<String, dynamic>> createConversation(String recipientId, {String? propertyId}) async {
+    final res = await _client
+        .post(_uri('/conversations'), headers: await _headers(auth: true),
+          body: jsonEncode({'recipientId': recipientId, 'propertyId': propertyId}))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<List<dynamic>> getMessages(String conversationId) async {
+    final res = await _client
+        .get(_uri('/conversations/$conversationId/messages'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<Map<String, dynamic>> sendMessage(String conversationId, String body) async {
+    final res = await _client
+        .post(_uri('/conversations/$conversationId/messages'), headers: await _headers(auth: true),
+          body: jsonEncode({'body': body}))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<void> addFavorite(String propertyId) async {
+    await _client
+        .post(_uri('/favorites'), headers: await _headers(auth: true),
+          body: jsonEncode({'propertyId': propertyId}))
+        .timeout(const Duration(seconds: 15));
+  }
+
+  Future<void> removeFavorite(String propertyId) async {
+    await _client
+        .delete(_uri('/favorites/$propertyId'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+  }
+
+  Future<List<dynamic>> getFavorites() async {
+    final res = await _client
+        .get(_uri('/favorites'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<void> createReview(Map<String, dynamic> body) async {
+    await _client
+        .post(_uri('/reviews'), headers: await _headers(auth: true),
+          body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+  }
+
+  Future<void> createReport(Map<String, dynamic> body) async {
+    await _client
+        .post(_uri('/reports'), headers: await _headers(auth: true),
+          body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+  }
+
+  Future<List<dynamic>> getReviewsForUser(String userId) async {
+    final res = await _client
+        .get(_uri('/reviews/user/$userId'))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<Map<String, dynamic>> getUserProfile() async {
+    final res = await _client
+        .get(_uri('/users/me'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> updateUserProfile(Map<String, dynamic> body) async {
+    final res = await _client
+        .put(_uri('/users/me'), headers: await _headers(auth: true), body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<List<dynamic>> getVisitSlots(String propertyId) async {
+    final res = await _client.get(_uri('/visits/slots/$propertyId')).timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<Map<String, dynamic>> bookVisitSlot(String slotId, {String? message}) async {
+    final res = await _client
+        .post(_uri('/visits/bookings'), headers: await _headers(auth: true),
+          body: jsonEncode({'slotId': slotId, 'message': message}))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<List<dynamic>> getMyVisitBookings() async {
+    final res = await _client
+        .get(_uri('/visits/bookings/mine'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<List<dynamic>> getDocuments() async {
+    final res = await _client
+        .get(_uri('/documents'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<Map<String, dynamic>> createDocument(Map<String, dynamic> body) async {
+    final res = await _client
+        .post(_uri('/documents'), headers: await _headers(auth: true), body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteDocument(String id) async {
+    await _client.delete(_uri('/documents/$id'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+  }
+
+  Future<List<dynamic>> getPriceHistory(String propertyId) async {
+    final res = await _client.get(_uri('/price-history/$propertyId')).timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<List<dynamic>> getCommuneInfo() async {
+    final res = await _client.get(_uri('/commune-info')).timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<Map<String, dynamic>> getCommuneInfoByName(String commune) async {
+    final res = await _client.get(_uri('/commune-info/${Uri.encodeComponent(commune)}')).timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<List<dynamic>> getReceipts() async {
+    final res = await _client
+        .get(_uri('/receipts'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<Map<String, dynamic>> createReceipt(Map<String, dynamic> body) async {
+    final res = await _client
+        .post(_uri('/receipts'), headers: await _headers(auth: true), body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<List<dynamic>> getAdvertisements({String? position}) async {
+    final uri = position != null ? _uri('/advertisements?position=$position') : _uri('/advertisements');
+    final res = await _client.get(uri).timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<Map<String, dynamic>> getNotifications() async {
+    final res = await _client
+        .get(_uri('/notifications'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    await _client.put(_uri('/notifications/$id/read'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    await _client.put(_uri('/notifications/read-all'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+  }
+
+  Future<List<dynamic>> getMyContracts() async {
+    final res = await _client.get(_uri('/rental-contracts/my'), headers: await _headers(auth: true)).timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<Map<String, dynamic>> signContract(String id) async {
+    final res = await _client.put(_uri('/rental-contracts/$id/sign'), headers: await _headers(auth: true)).timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<List<dynamic>> getMyVisitSlots() async {
+    final res = await _client.get(_uri('/visits/my-slots'), headers: await _headers(auth: true)).timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as List<dynamic>);
+  }
+
+  Future<Map<String, dynamic>> createVisitSlot(Map<String, dynamic> body) async {
+    final res = await _client.post(_uri('/visits/slots'), headers: await _headers(auth: true), body: jsonEncode(body)).timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteVisitSlot(String id) async {
+    await _client.delete(_uri('/visits/slots/$id'), headers: await _headers(auth: true)).timeout(const Duration(seconds: 15));
+  }
+
+  Future<Map<String, dynamic>> uploadPropertyImage(String filePath) async {
+    final request = http.MultipartRequest('POST', _uri('/uploads/property-image'));
+    request.headers.addAll(await _headers(auth: true));
+    request.files.add(await http.MultipartFile.fromPath('file', filePath));
+    final streamed = await request.send().timeout(const Duration(seconds: 30));
+    final res = await http.Response.fromStream(streamed);
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
   }
 }

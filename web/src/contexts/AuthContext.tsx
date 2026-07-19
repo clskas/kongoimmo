@@ -37,7 +37,7 @@ interface AuthContextValue {
   token: string | null;
   user: AuthUser | null;
   loading: boolean;
-  login: (phone: string, code: string) => Promise<void>;
+  login: (phone: string, code: string) => Promise<AuthUser>;
   requestOtpCode: (phone: string) => Promise<string | undefined>;
   logout: () => void;
   isAuthenticated: boolean;
@@ -75,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(USER_KEY, JSON.stringify(res.user));
     setToken(res.token);
     setUser(res.user);
+    return res.user as AuthUser;
   }, []);
 
   const logout = useCallback(() => {

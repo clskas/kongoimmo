@@ -1,10 +1,11 @@
 /**
  * Sauvegarde PostgreSQL avant migration.
  * Usage: npx tsx scripts/backup.ts
+ * Env: DATABASE_URL (required), BACKUPS_DIR (optional)
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, existsSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, isAbsolute } from 'node:path';
 import dotenv from 'dotenv';
 
 dotenv.config({ path: join(__dirname, '..', '.env') });
@@ -26,7 +27,20 @@ const stamp = [
   String(now.getSeconds()).padStart(2, '0'),
 ].join('');
 
-const backupsDir = join(__dirname, '..', '..', 'backups');
+function resolveBackupsDir(): string {
+  const fromEnv = process.env.BACKUPS_DIR;
+  if (fromEnv) {
+    return isAbsolute(fromEnv) ? fromEnv : join(process.cwd(), fromEnv);
+  }
+  // Prefer /app/backups in Docker, else repo-root/backups
+  const dockerPath = '/app/backups';
+  if (existsSync('/app') && process.cwd().startsWith('/app')) {
+    return dockerPath;
+  }
+  return join(__dirname, '..', '..', 'backups');
+}
+
+const backupsDir = resolveBackupsDir();
 if (!existsSync(backupsDir)) mkdirSync(backupsDir, { recursive: true });
 
 const outFile = join(backupsDir, `kongoimmo_${stamp}.sql`);

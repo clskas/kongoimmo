@@ -65,6 +65,7 @@ class Property {
   final double? priceCdf;
   final List<String> amenities;
   final String verificationBadge;
+  final String status;
   final String emoji;
   final int? viewCount;
   final PropertyOwner? owner;
@@ -86,6 +87,7 @@ class Property {
     this.priceCdf,
     required this.amenities,
     required this.verificationBadge,
+    required this.status,
     required this.emoji,
     this.viewCount,
     this.owner,
@@ -112,6 +114,7 @@ class Property {
               .toList() ??
           [],
       verificationBadge: json['verificationBadge'] as String? ?? 'unverified',
+      status: json['status'] as String? ?? 'active',
       emoji: json['emoji'] as String? ?? '🏠',
       viewCount: _parseNullableInt(json['viewCount']),
       owner: json['owner'] != null

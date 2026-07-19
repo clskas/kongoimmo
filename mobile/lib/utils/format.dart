@@ -29,3 +29,12 @@ String formatUsd(double amount) {
 String formatCdf(double amount) {
   return '${amount.round().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]} ')} CDF';
 }
+
+String formatDateShort(String? iso) {
+  if (iso == null) return '';
+  try {
+    final dt = DateTime.parse(iso);
+    const months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    return '${dt.day} ${months[dt.month - 1]}';
+  } catch (_) { return ''; }
+}

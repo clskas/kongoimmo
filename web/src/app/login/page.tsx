@@ -10,7 +10,6 @@ function LoginForm() {
   const { login, requestOtpCode } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/gestion";
 
   const [phone, setPhone] = useState("+243");
   const [code, setCode] = useState("");
@@ -43,8 +42,20 @@ function LoginForm() {
     setError(null);
     setLoading(true);
     try {
-      await login(phone, code);
-      router.replace(redirect);
+      const loggedIn = await login(phone, code);
+      const role = loggedIn?.role;
+      const explicit = searchParams.get("redirect");
+      if (explicit) {
+        router.replace(explicit);
+      } else if (role === "admin") {
+        router.replace("/admin");
+      } else if (role === "agency") {
+        router.replace("/agence");
+      } else if (role === "owner") {
+        router.replace("/gestion");
+      } else {
+        router.replace("/home");
+      }
     } catch {
       setError("Code invalide ou expiré.");
     } finally {

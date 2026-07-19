@@ -77,7 +77,7 @@ jobs:
         include:
           - name: api
             dir: api
-            extra: npm run docs:check && npx jest --runInBand --testPathPattern=unit
+            extra: npm run docs:check && npx jest --config jest.config.js --runInBand --testPathPattern=unit
           - name: web
             dir: web
             extra: echo "web ok"
@@ -183,7 +183,7 @@ jobs:
   build-and-push:
     name: 4 — Build & push Docker images
     needs: regression-tests
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -197,6 +197,17 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Determine image tags
+        id: tags
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/develop" ]; then
+            echo "sha_tag=develop-${{ github.sha }}" >> "$GITHUB_OUTPUT"
+            echo "channel_tag=develop-latest" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha_tag=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+            echo "channel_tag=latest" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build and push API image
         uses: docker/build-push-action@v6
         with:
@@ -204,8 +215,8 @@ jobs:
           file: ./api/Dockerfile
           push: true
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-api:${{ github.sha }}
-            ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-api:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-api:${{ steps.tags.outputs.sha_tag }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-api:${{ steps.tags.outputs.channel_tag }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -218,15 +229,15 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=${{ secrets.NEXT_PUBLIC_API_URL }}
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-web:${{ github.sha }}
-            ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-web:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-web:${{ steps.tags.outputs.sha_tag }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-web:${{ steps.tags.outputs.channel_tag }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Trivy scan API image
         uses: aquasecurity/trivy-action@0.28.0
         with:
-          image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-api:${{ github.sha }}
+          image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-api:${{ steps.tags.outputs.sha_tag }}
           format: sarif
           output: trivy-api-image.sarif
           severity: ${{ env.TRIVY_SEVERITY }}
@@ -236,7 +247,7 @@ jobs:
       - name: Trivy scan Web image
         uses: aquasecurity/trivy-action@0.28.0
         with:
-          image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-web:${{ github.sha }}
+          image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-web:${{ steps.tags.outputs.sha_tag }}
           format: sarif
           output: trivy-web-image.sarif
           severity: ${{ env.TRIVY_SEVERITY }}
@@ -258,7 +269,7 @@ jobs:
           category: trivy-web-image
 
   deploy:
-    name: 5 — Deploy to VPS
+    name: 5a — Deploy production
     needs: build-and-push
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -266,7 +277,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Deploy via SSH
+      - name: Deploy production via SSH
         uses: appleboy/ssh-action@v1.2.0
         env:
           KONGOIMMO_IMAGE_TAG: ${{ github.sha }}
@@ -287,3 +298,73 @@ jobs:
             export DOCKERHUB_USERNAME
             export DOCKERHUB_TOKEN
             bash scripts/deploy.sh
+
+  deploy-staging:
+    name: 5b — Deploy staging
+    needs: build-and-push
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy staging via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          KONGOIMMO_IMAGE_TAG: develop-${{ github.sha }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          COMPOSE_FILE: docker-compose.staging.yml
+          DOTENV_FILE: .env.staging
+        with:
+          host: ${{ secrets.DEPLOY_STAGING_HOST || secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_STAGING_USER || secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_STAGING_SSH_KEY || secrets.DEPLOY_SSH_KEY }}
+          envs: KONGOIMMO_IMAGE_TAG,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN,COMPOSE_FILE,DOTENV_FILE
+          script: |
+            set -euo pipefail
+            cd "${{ secrets.DEPLOY_STAGING_PATH || secrets.DEPLOY_PATH }}"
+            git fetch origin develop
+            git checkout develop
+            git pull --ff-only origin develop
+            export KONGOIMMO_IMAGE_TAG
+            export DOCKERHUB_USERNAME
+            export DOCKERHUB_TOKEN
+            export COMPOSE_FILE
+            export DOTENV_FILE
+            # Copy staging env if not present
+            if [ ! -f "$DOTENV_FILE" ]; then
+              cp .env.staging.example "$DOTENV_FILE"
+              echo "[deploy] Created $DOTENV_FILE from example — edit it before use!"
+            fi
+            bash scripts/deploy.sh
+
+  smoke-production:
+    name: 6a — Smoke production
+    needs: deploy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Production smoke
+        env:
+          SMOKE_API_URL: ${{ secrets.SMOKE_API_URL }}
+          OTP_MOCK: "true"
+          SMOKE_PHONE: ${{ secrets.SMOKE_PHONE }}
+        run: bash scripts/smoke.sh
+
+  smoke-staging:
+    name: 6b — Smoke staging
+    needs: deploy-staging
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Staging smoke
+        env:
+          SMOKE_API_URL: ${{ secrets.SMOKE_STAGING_API_URL }}
+          OTP_MOCK: "true"
+          SMOKE_PHONE: ${{ secrets.SMOKE_PHONE }}
+        run: bash scripts/smoke.sh

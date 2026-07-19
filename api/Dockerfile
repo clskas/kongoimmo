@@ -4,7 +4,7 @@ FROM node:20.19.0-alpine3.20 AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
-COPY tsconfig.json ./
+COPY nest-cli.json tsconfig.json ./
 COPY src ./src
 RUN npm run build
 
@@ -22,6 +22,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist ./dist
 COPY migrations ./migrations
 COPY scripts ./scripts
+# OpenAPI served by Nest at /api/docs (path relative to dist/)
+COPY docs ./docs
 
 RUN mkdir -p /app/backups && chown -R kongoimmo:nodejs /app
 
@@ -31,4 +33,4 @@ EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://127.0.0.1:4000/health || exit 1
 
-CMD ["node", "dist/index.js"]
+CMD ["node", "dist/main.js"]

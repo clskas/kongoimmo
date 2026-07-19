@@ -1,0 +1,4 @@
+ALTER TABLE rental_contracts ADD COLUMN IF NOT EXISTS terms TEXT;
+ALTER TABLE rental_contracts ADD COLUMN IF NOT EXISTS owner_signed BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE rental_contracts ADD COLUMN IF NOT EXISTS tenant_signed BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE rental_contracts ADD COLUMN IF NOT EXISTS signed_at TIMESTAMPTZ;

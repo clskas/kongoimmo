@@ -1,8 +1,13 @@
 import request from 'supertest';
-import { createApp } from '../../src/app';
+import type { Server } from 'http';
+import { setupTestApp } from '../helpers/app';
 import { loginViaOtp } from '../helpers/auth';
 
-const app = createApp();
+let app: Server;
+
+beforeAll(async () => {
+  app = await setupTestApp();
+}, 60000);
 
 describe('Régression — Auth OTP', () => {
   const phone = '+243900000099';
