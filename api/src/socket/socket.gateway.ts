@@ -9,11 +9,19 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../auth/jwt';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-key';
+const corsOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 
 @WebSocketGateway({
-  cors: { origin: '*', methods: ['GET', 'POST'] },
+  cors: {
+    origin: corsOrigins.length ? corsOrigins : true,
+    methods: ['GET', 'POST'],
+    credentials: true,
+  },
 })
 export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
@@ -26,7 +34,7 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
       return;
     }
     try {
-      const decoded = jwt.verify(token as string, JWT_SECRET) as {
+      const decoded = jwt.verify(token as string, getJwtSecret()) as {
         id?: string;
         userId?: string;
         phone?: string;

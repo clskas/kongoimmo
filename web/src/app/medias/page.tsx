@@ -45,8 +45,10 @@ export default function MediasPage() {
     }
     try {
       setMedia(await getPropertyImages(id));
-    } catch {
+      setError("");
+    } catch (e) {
       setMedia([]);
+      setError(e instanceof Error ? e.message : "Impossible de charger les médias.");
     }
   }, []);
 

@@ -6,10 +6,22 @@ import helmet from 'helmet';
 import compression from 'compression';
 import * as express from 'express';
 import { join } from 'path';
+import { getJwtSecret } from './auth/jwt';
 
 dotenv.config();
 
 async function bootstrap() {
+  // Fail-fast en production si secrets critiques manquent
+  if (process.env.NODE_ENV === 'production') {
+    getJwtSecret();
+    if (!process.env.DATABASE_URL) {
+      throw new Error('DATABASE_URL est obligatoire en production');
+    }
+    if (!process.env.CORS_ORIGINS?.trim()) {
+      throw new Error('CORS_ORIGINS est obligatoire en production (URL du PWA)');
+    }
+  }
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   const corsOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000')
@@ -19,6 +31,8 @@ async function bootstrap() {
 
   app.use(helmet({
     contentSecurityPolicy: process.env.NODE_ENV === 'production' ? undefined : false,
+    // Autorise <img>/<video> cross-origin depuis le PWA vers l'API /uploads
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
   }));
   app.use(compression());
   app.enableCors({
@@ -29,18 +43,16 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Photos + vidéos des biens (+ contrats sous /uploads/contracts)
   app.use('/uploads', express.static(join(__dirname, '../uploads')));
 
   const swUi = require('swagger-ui-express');
   const { parse: parseYaml } = require('yaml');
   const fs = require('fs');
-  // Local monorepo: ../../docs/... ; Docker image: ../docs/... (copied into /app/docs)
   const openapiCandidates = [
     join(__dirname, '../docs/api/openapi.yaml'),
     join(__dirname, '../../docs/api/openapi.yaml'),
   ];
-  const openapiPath = openapiCandidates.find((p) => fs.existsSync(p));
+  const openapiPath = openapiCandidates.find((p: string) => fs.existsSync(p));
   if (openapiPath) {
     const doc = parseYaml(fs.readFileSync(openapiPath, 'utf8'));
     app.use('/api/docs', swUi.serve, swUi.setup(doc, { customSiteTitle: 'KongoImmo API — Documentation' }));
@@ -50,4 +62,8 @@ async function bootstrap() {
   await app.listen(PORT);
   console.log(`KongoImmo API (NestJS) running on http://localhost:${PORT}`);
 }
-bootstrap();
+
+bootstrap().catch((err) => {
+  console.error('Échec démarrage API:', err);
+  process.exit(1);
+});

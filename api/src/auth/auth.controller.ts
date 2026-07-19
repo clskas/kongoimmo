@@ -26,10 +26,14 @@ export class AuthController {
     );
 
     const delivery = await this.serdipay.sendOtp(phone, code);
-    const mockMode = process.env.OTP_MOCK !== 'false' || delivery.mock;
+    // Prod : mock OFF sauf OTP_MOCK=true explicite. Dev : mock ON sauf OTP_MOCK=false.
+    const isProd = process.env.NODE_ENV === 'production';
+    const mockMode = isProd
+      ? process.env.OTP_MOCK === 'true' || delivery.mock === true
+      : process.env.OTP_MOCK !== 'false' || delivery.mock === true;
     return {
       message: 'Code OTP envoyé',
-      mock: mockMode ? code : undefined,
+      ...(mockMode ? { mock: code } : {}),
     };
   }
 

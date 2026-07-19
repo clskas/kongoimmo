@@ -105,8 +105,6 @@ export class AdminController {
 
       const verif = await client.query('SELECT * FROM verifications WHERE id = $1', [id]);
       if (verif.rows.length === 0) {
-        await client.query('ROLLBACK');
-        client.release();
         throw new NotFoundException('Vérification introuvable');
       }
       const v = verif.rows[0];
@@ -127,13 +125,13 @@ export class AdminController {
       }
 
       await client.query('COMMIT');
-      client.release();
       return result.rows[0];
     } catch (e) {
       try { await client.query('ROLLBACK'); } catch (_) {}
-      client.release();
       if (e instanceof NotFoundException || e instanceof BadRequestException) throw e;
       throw new InternalServerErrorException('Erreur lors de la mise à jour de la vérification');
+    } finally {
+      client.release();
     }
   }
 

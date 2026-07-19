@@ -196,18 +196,20 @@ export class SerdipayController {
         [userId, planRow.id, planRow.duration_days, autoRenew, paymentMethod],
       );
       await client.query('COMMIT');
-      client.release();
-      await this.notifications.create(
-        userId,
-        'subscription',
-        `Abonnement ${planRow.name} activé`,
-        `Votre abonnement ${planRow.name} est actif jusqu'au ${new Date(result.rows[0].expires_at).toLocaleDateString('fr-FR')}.`,
-      );
+      try {
+        await this.notifications.create(
+          userId,
+          'subscription',
+          `Abonnement ${planRow.name} activé`,
+          `Votre abonnement ${planRow.name} est actif jusqu'au ${new Date(result.rows[0].expires_at).toLocaleDateString('fr-FR')}.`,
+        );
+      } catch (_) { /* notif non bloquante */ }
       return { ...result.rows[0], planName: planRow.name };
     } catch (e) {
       try { await client.query('ROLLBACK'); } catch (_) {}
-      client.release();
       throw new InternalServerErrorException('Erreur activation abonnement');
+    } finally {
+      client.release();
     }
   }
 }

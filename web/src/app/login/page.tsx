@@ -30,8 +30,8 @@ function LoginForm() {
           ? `Code dev affiché : ${mock} (également dans la console API)`
           : "Code OTP envoyé par SMS"
       );
-    } catch {
-      setError("Impossible d'envoyer le code. Vérifiez l'API.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Impossible d'envoyer le code. Vérifiez l'API.");
     } finally {
       setLoading(false);
     }
@@ -56,8 +56,8 @@ function LoginForm() {
       } else {
         router.replace("/home");
       }
-    } catch {
-      setError("Code invalide ou expiré.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Code invalide ou expiré.");
     } finally {
       setLoading(false);
     }

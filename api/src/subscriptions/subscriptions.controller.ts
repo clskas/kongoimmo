@@ -188,20 +188,22 @@ export class SubscriptionsController {
         [user.id, planId, planRow.duration_days, autoRenew !== false, price > 0 ? 'serdipay' : 'free'],
       );
       await client.query('COMMIT');
-      client.release();
 
-      await this.notifications.create(
-        user.id,
-        'subscription',
-        `Abonnement ${planRow.name} activé`,
-        `Votre abonnement ${planRow.name} est actif jusqu'au ${new Date(result.rows[0].expires_at).toLocaleDateString('fr-FR')}.`,
-      );
+      try {
+        await this.notifications.create(
+          user.id,
+          'subscription',
+          `Abonnement ${planRow.name} activé`,
+          `Votre abonnement ${planRow.name} est actif jusqu'au ${new Date(result.rows[0].expires_at).toLocaleDateString('fr-FR')}.`,
+        );
+      } catch (_) { /* notif non bloquante */ }
       return { ...result.rows[0], planName: planRow.name };
     } catch (e) {
       try { await client.query('ROLLBACK'); } catch (_) {}
-      client.release();
       if (e instanceof BadRequestException) throw e;
       throw new InternalServerErrorException('Erreur lors de la souscription');
+    } finally {
+      client.release();
     }
   }
 

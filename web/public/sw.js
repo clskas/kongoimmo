@@ -1,12 +1,10 @@
 /* KongoImmo PWA — cache offline de la coque (pages/static) */
-const CACHE = "kongoimmo-shell-v1";
+const CACHE = "kongoimmo-shell-v2";
 const PRECACHE = [
-  "/",
-  "/home",
-  "/search",
   "/manifest.webmanifest",
   "/icon.png",
   "/favicon.ico",
+  "/icons/icon-192.png",
 ];
 
 self.addEventListener("install", (event) => {

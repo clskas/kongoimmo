@@ -1,8 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
-import jwt from 'jsonwebtoken';
 import type { AuthUser } from './auth.guard';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'kongoimmo-dev-secret';
+import { verifyToken } from './jwt';
 
 @Injectable()
 export class AdminGuard implements CanActivate {
@@ -12,7 +10,7 @@ export class AdminGuard implements CanActivate {
       const header = request.headers.authorization;
       if (!header?.startsWith('Bearer ')) throw new UnauthorizedException('Non authentifié');
       try {
-        request.user = jwt.verify(header.slice(7), JWT_SECRET) as AuthUser;
+        request.user = verifyToken(header.slice(7)) as AuthUser;
       } catch {
         throw new UnauthorizedException('Token invalide');
       }
@@ -23,4 +21,3 @@ export class AdminGuard implements CanActivate {
     return true;
   }
 }
-

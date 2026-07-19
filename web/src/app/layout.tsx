@@ -9,6 +9,11 @@ import { I18nProvider } from "@/i18n/context";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ||
+      process.env.NEXT_PUBLIC_API_URL?.replace(/:\d+$/, "") ||
+      "https://afrisofttech-001-site2.btempurl.com",
+  ),
   title: "KongoImmo — Immobilier de confiance · RDC",
   description: "Trouvez, vérifiez et payez votre bien immobilier en toute sécurité en RD Congo.",
   applicationName: "KongoImmo",

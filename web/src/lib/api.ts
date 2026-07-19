@@ -42,20 +42,30 @@ async function fetchJson<T>(
     ...(fetchInit.headers as Record<string, string>),
   };
 
-  const res = await fetch(`${API}${path}`, {
-    ...fetchInit,
-    headers,
-    credentials: USE_HTTPONLY ? "include" : "same-origin",
-    next: cacheSeconds ? { revalidate: cacheSeconds } : undefined,
-    cache: cacheSeconds ? undefined : "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, {
+      ...fetchInit,
+      headers,
+      credentials: USE_HTTPONLY ? "include" : "same-origin",
+      next: cacheSeconds ? { revalidate: cacheSeconds } : undefined,
+      cache: cacheSeconds ? undefined : "no-store",
+    });
+  } catch {
+    throw new Error("Impossible de joindre le serveur. Vérifiez votre connexion.");
+  }
+
   if (!res.ok) {
     let message = "Une erreur est survenue. Réessayez.";
     try {
       const body = await res.json();
-      if (body?.message && typeof body.message === "string" && !body.message.startsWith("API ")) {
-        message = body.message;
-      } else if (res.status === 401) message = "Session expirée. Veuillez vous reconnecter.";
+      const raw =
+        (typeof body?.message === "string" && body.message) ||
+        (Array.isArray(body?.message) && body.message[0]) ||
+        (typeof body?.error === "string" && body.error) ||
+        "";
+      if (raw && !String(raw).startsWith("API ")) message = String(raw);
+      else if (res.status === 401) message = "Session expirée. Veuillez vous reconnecter.";
       else if (res.status === 403) message = "Vous n'avez pas accès à cette action.";
       else if (res.status === 404) message = "Ressource introuvable.";
       else if (res.status >= 500) message = "Service temporairement indisponible.";

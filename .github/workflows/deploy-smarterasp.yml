@@ -1,12 +1,15 @@
 # Deploy Web (PWA) → SmarterASP via FTP on push to main
 # Alternative au déploiement GitHub intégré du panel SmarterASP.
 #
-# Secrets requis (repo → Settings → Secrets → Actions) :
+# Secrets (repo → Settings → Secrets → Actions) :
 #   SMARTERASP_FTP_HOST
 #   SMARTERASP_FTP_USER
 #   SMARTERASP_FTP_PASSWORD
 #   SMARTERASP_FTP_REMOTE_DIR   (ex: /  ou  /site/wwwroot)
-#   NEXT_PUBLIC_API_URL         (URL HTTPS de l'API)
+#   NEXT_PUBLIC_API_URL         (URL HTTPS de l'API — obligatoire au build)
+#
+# Variable (Settings → Variables → Actions) :
+#   SMARTERASP_DEPLOY=true
 
 name: Deploy Web → SmarterASP
 
@@ -26,8 +29,6 @@ jobs:
   build-and-deploy:
     name: Build Next.js PWA + FTP
     runs-on: ubuntu-latest
-    # Activer : Settings → Variables → Actions → SMARTERASP_DEPLOY = true
-    # (+ secrets FTP listés en tête de fichier)
     if: ${{ github.event_name == 'workflow_dispatch' || vars.SMARTERASP_DEPLOY == 'true' }}
     defaults:
       run:
@@ -47,9 +48,22 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Validate API URL secret
+        env:
+          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
+        run: |
+          if [ -z "$NEXT_PUBLIC_API_URL" ]; then
+            echo "::error::Secret NEXT_PUBLIC_API_URL manquant (URL HTTPS de l'API)"
+            exit 1
+          fi
+          if echo "$NEXT_PUBLIC_API_URL" | grep -qi localhost; then
+            echo "::warning::NEXT_PUBLIC_API_URL pointe vers localhost — OK seulement pour smoke local"
+          fi
+
       - name: Build
         env:
           NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
           NODE_ENV: production
         run: npm run build
 
@@ -60,8 +74,10 @@ jobs:
           mkdir -p deploy/.next
           cp -r .next/static deploy/.next/static
           cp -r public deploy/public
-          # Point d'entrée Next standalone
           test -f deploy/server.js
+          # SmarterASP / FTP : démarrer le standalone (pas next start)
+          printf '%s\n' '{' '  "name": "kongoimmo-web",' '  "private": true,' '  "scripts": { "start": "node server.js" }' '}' > deploy/package.json
+          echo "HOSTNAME=0.0.0.0" > deploy/.env.example
 
       - name: Deploy via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5

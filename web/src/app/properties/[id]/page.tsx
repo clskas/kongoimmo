@@ -35,12 +35,22 @@ export default function PropertyDetailPage({ params }: Props) {
   const [priceHistory, setPriceHistory] = useState<PriceHistoryEntry[]>([]);
   const [showPriceHistory, setShowPriceHistory] = useState(false);
   const [communeInfo, setCommuneInfo] = useState<CommuneInfo | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getProperty(params.id).then(setProperty).catch(() => setError("Bien introuvable"));
-    getExchangeRate().then((r) => setRate(r.rate)).catch(() => {});
-    getPropertyImages(params.id).then(setImages).catch(() => {});
-    getPriceHistory(params.id).then(setPriceHistory).catch(() => {});
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    getProperty(params.id)
+      .then((p) => { if (!cancelled) setProperty(p); })
+      .catch((e) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Bien introuvable");
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    getExchangeRate().then((r) => { if (!cancelled) setRate(r.rate); }).catch(() => {});
+    getPropertyImages(params.id).then((imgs) => { if (!cancelled) setImages(imgs); }).catch(() => {});
+    getPriceHistory(params.id).then((h) => { if (!cancelled) setPriceHistory(h); }).catch(() => {});
+    return () => { cancelled = true; };
   }, [params.id]);
 
   useEffect(() => {
@@ -112,6 +122,14 @@ export default function PropertyDetailPage({ params }: Props) {
   const whatsappUrl = property
     ? `https://wa.me/?text=${encodeURIComponent(`${t.whatsapp.message} ${typeof window !== "undefined" ? window.location.href : ""}`)}`
     : "#";
+
+  if (loading) {
+    return (
+      <AppShell title="Chargement…" showNav={false}>
+        <p className="text-sm text-gray-400">Chargement du bien…</p>
+      </AppShell>
+    );
+  }
 
   if (error || !property) {
     return (
