@@ -1,0 +1,78 @@
+# Deploy Web (PWA) → SmarterASP via FTP on push to main
+# Alternative au déploiement GitHub intégré du panel SmarterASP.
+#
+# Secrets requis (repo → Settings → Secrets → Actions) :
+#   SMARTERASP_FTP_HOST
+#   SMARTERASP_FTP_USER
+#   SMARTERASP_FTP_PASSWORD
+#   SMARTERASP_FTP_REMOTE_DIR   (ex: /  ou  /site/wwwroot)
+#   NEXT_PUBLIC_API_URL         (URL HTTPS de l'API)
+
+name: Deploy Web → SmarterASP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/deploy-smarterasp.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-smarterasp-web
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    name: Build Next.js PWA + FTP
+    runs-on: ubuntu-latest
+    # Activer : Settings → Variables → Actions → SMARTERASP_DEPLOY = true
+    # (+ secrets FTP listés en tête de fichier)
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.SMARTERASP_DEPLOY == 'true' }}
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        env:
+          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
+          NODE_ENV: production
+        run: npm run build
+
+      - name: Prepare standalone deploy folder
+        run: |
+          mkdir -p deploy
+          cp -r .next/standalone/. deploy/
+          mkdir -p deploy/.next
+          cp -r .next/static deploy/.next/static
+          cp -r public deploy/public
+          # Point d'entrée Next standalone
+          test -f deploy/server.js
+
+      - name: Deploy via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.SMARTERASP_FTP_HOST }}
+          username: ${{ secrets.SMARTERASP_FTP_USER }}
+          password: ${{ secrets.SMARTERASP_FTP_PASSWORD }}
+          local-dir: ./web/deploy/
+          server-dir: ${{ secrets.SMARTERASP_FTP_REMOTE_DIR }}/
+          dangerous-clean-slate: false
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**

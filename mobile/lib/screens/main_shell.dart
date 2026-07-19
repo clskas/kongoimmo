@@ -35,7 +35,7 @@ class _MainShellState extends State<MainShell> {
       _MoreItem('🏠', 'Gestion', const GestionScreen()),
       _MoreItem('📄', 'Contrats', const ContractsScreen()),
       _MoreItem('📅', 'Créneaux', const VisitSlotsScreen()),
-      _MoreItem('📷', 'Photo', const UploadPhotoScreen()),
+      _MoreItem('🎬', 'Photos & vidéos', const UploadPhotoScreen()),
     ];
 
     showModalBottomSheet(

@@ -21,7 +21,7 @@ class OfflineCache {
     try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
       return map['data'] as T?;
-    } catch {
+    } catch (_) {
       return null;
     }
   }
@@ -33,7 +33,7 @@ class OfflineCache {
     try {
       final list = jsonDecode(raw) as List<dynamic>;
       return list.cast<Map<String, dynamic>>();
-    } catch {
+    } catch (_) {
       return [];
     }
   }

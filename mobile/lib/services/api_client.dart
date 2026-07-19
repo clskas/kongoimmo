@@ -359,12 +359,49 @@ class ApiClient {
     await _client.delete(_uri('/visits/slots/$id'), headers: await _headers(auth: true)).timeout(const Duration(seconds: 15));
   }
 
-  Future<Map<String, dynamic>> uploadPropertyImage(String filePath) async {
-    final request = http.MultipartRequest('POST', _uri('/uploads/property-image'));
-    request.headers.addAll(await _headers(auth: true));
+  Future<Map<String, dynamic>> uploadPropertyMedia(
+    String filePath, {
+    required String propertyId,
+    int? durationSeconds,
+  }) async {
+    final request = http.MultipartRequest('POST', _uri('/uploads/property-media'));
+    final headers = await _headers(auth: true);
+    headers.remove('Content-Type'); // multipart boundary
+    request.headers.addAll(headers);
+    request.fields['propertyId'] = propertyId;
+    if (durationSeconds != null) {
+      request.fields['durationSeconds'] = durationSeconds.toString();
+    }
     request.files.add(await http.MultipartFile.fromPath('file', filePath));
-    final streamed = await request.send().timeout(const Duration(seconds: 30));
+    final streamed = await request.send().timeout(const Duration(seconds: 120));
     final res = await http.Response.fromStream(streamed);
     return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  @Deprecated('Use uploadPropertyMedia')
+  Future<Map<String, dynamic>> uploadPropertyImage(String filePath, {String? propertyId}) async {
+    if (propertyId == null) {
+      throw const ApiException('propertyId requis pour l\'upload');
+    }
+    return uploadPropertyMedia(filePath, propertyId: propertyId);
+  }
+
+  Future<List<Map<String, dynamic>>> getPropertyMedia(String propertyId) async {
+    final res = await _client
+        .get(_uri('/properties/$propertyId/images'), headers: await _headers())
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) {
+      final list = data as List<dynamic>;
+      return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    });
+  }
+
+  Future<void> deletePropertyMedia(String propertyId, String mediaId) async {
+    final res = await _client
+        .delete(_uri('/properties/$propertyId/images/$mediaId'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      await _handleResponse(res, (_) => null);
+    }
   }
 }

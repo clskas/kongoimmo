@@ -216,6 +216,9 @@ function GestionContent() {
       )}
 
       <Button>📄 Rapport mensuel PDF</Button>
+      <Link href="/medias" className="mt-1.5 block">
+        <Button variant="secondary" className="w-full">🎬 Photos & vidéos</Button>
+      </Link>
       <Button variant="secondary" className="mt-1.5">
         ➕ Ajouter un bien
       </Button>

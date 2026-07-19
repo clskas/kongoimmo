@@ -148,6 +148,11 @@ export interface PropertyImage {
   id: string;
   url: string;
   sort_order: number;
+  media_type?: "image" | "video";
+  mime_type?: string | null;
+  duration_seconds?: number | null;
+  file_size_bytes?: number | null;
+  thumbnail_url?: string | null;
 }
 
 export interface Review {

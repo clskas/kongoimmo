@@ -21,7 +21,7 @@ class AuthService {
     if (raw == null) return null;
     try {
       return jsonDecode(raw) as Map<String, dynamic>;
-    } catch {
+    } catch (_) {
       return null;
     }
   }

@@ -29,7 +29,8 @@ async function bootstrap() {
     credentials: true,
   });
 
-  app.use('/uploads/contracts', express.static(join(__dirname, '../uploads/contracts')));
+  // Photos + vidéos des biens (+ contrats sous /uploads/contracts)
+  app.use('/uploads', express.static(join(__dirname, '../uploads')));
 
   const swUi = require('swagger-ui-express');
   const { parse: parseYaml } = require('yaml');

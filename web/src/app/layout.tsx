@@ -1,22 +1,40 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { CompareProvider } from "@/contexts/CompareContext";
 import { SocketProvider } from "@/contexts/SocketContext";
 import { ExchangeRateProvider } from "@/contexts/ExchangeRateContext";
 import { PinGate } from "@/components/PinGate";
+import { PwaRegister } from "@/components/PwaRegister";
 import { I18nProvider } from "@/i18n/context";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "KongoImmo — Immobilier de confiance · RDC",
   description: "Trouvez, vérifiez et payez votre bien immobilier en toute sécurité en RD Congo.",
+  applicationName: "KongoImmo",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "KongoImmo",
+  },
+  formatDetection: { telephone: false },
   icons: {
     icon: [
       { url: "/favicon.ico" },
       { url: "/icon.png", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
     apple: "/apple-touch-icon.png",
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#8B5000",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
 };
 
 export default function RootLayout({
@@ -38,6 +56,7 @@ export default function RootLayout({
             </ExchangeRateProvider>
           </AuthProvider>
         </I18nProvider>
+        <PwaRegister />
       </body>
     </html>
   );

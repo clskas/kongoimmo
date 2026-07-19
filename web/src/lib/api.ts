@@ -261,6 +261,49 @@ export function getPropertyImages(propertyId: string): Promise<PropertyImage[]> 
   return fetchJson<PropertyImage[]>(`/properties/${propertyId}/images`);
 }
 
+/** Préfixe l'URL API pour les chemins relatifs /uploads/... */
+export function mediaUrl(url: string): string {
+  if (!url) return url;
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+  return `${API}${url.startsWith("/") ? "" : "/"}${url}`;
+}
+
+export async function uploadPropertyMedia(
+  token: string,
+  propertyId: string,
+  file: File,
+  options?: { durationSeconds?: number },
+): Promise<{ url: string; mediaType: string; image: PropertyImage }> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("propertyId", propertyId);
+  if (options?.durationSeconds != null) {
+    form.append("durationSeconds", String(options.durationSeconds));
+  }
+  const res = await fetch(`${API}/uploads/property-media`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+    credentials: USE_HTTPONLY ? "include" : "same-origin",
+  });
+  if (!res.ok) {
+    let message = "Upload impossible.";
+    try {
+      const body = await res.json();
+      message = body?.message || body?.error || message;
+    } catch { /* ignore */ }
+    throw new Error(message);
+  }
+  return res.json();
+}
+
+export function deletePropertyMedia(token: string, propertyId: string, mediaId: string): Promise<{ ok: boolean }> {
+  return fetchJson<{ ok: boolean }>(`/properties/${propertyId}/images/${mediaId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
 export function getReviewsForUser(userId: string): Promise<Review[]> {
   return fetchJson<Review[]>(`/reviews/user/${userId}`);
 }

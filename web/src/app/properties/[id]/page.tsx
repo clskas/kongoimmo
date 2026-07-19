@@ -8,7 +8,7 @@ import { Button } from "@/components/Button";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { useAuth } from "@/contexts/AuthContext";
 import { useI18n } from "@/i18n/context";
-import { getExchangeRate, getProperty, createReview, updateReview, deleteReview, createConversation, getPropertyImages, getVisitSlots, bookVisitSlot, getPriceHistory, getCommuneInfoByName, getReviewsForUser } from "@/lib/api";
+import { getExchangeRate, getProperty, createReview, updateReview, deleteReview, createConversation, getPropertyImages, getVisitSlots, bookVisitSlot, getPriceHistory, getCommuneInfoByName, getReviewsForUser, mediaUrl } from "@/lib/api";
 import { badgeLabel, badgeVariant, formatCdf, formatUsd } from "@/lib/format";
 import type { Property, PropertyImage, VisitSlot, PriceHistoryEntry, CommuneInfo, Review } from "@/lib/types";
 
@@ -126,11 +126,33 @@ export default function PropertyDetailPage({ params }: Props) {
 
   return (
     <AppShell subtitle="Détail du bien" title={property.title} showNav={false}>
-      <div className="mb-2.5 flex h-[105px] items-center justify-center rounded-card bg-gradient-to-br from-cream to-[#FDDFA0] text-5xl relative overflow-hidden">
+      <div className="mb-2.5 overflow-hidden rounded-card bg-gradient-to-br from-cream to-[#FDDFA0]">
         {images.length > 0 ? (
-          <img src={images[0].url} alt={property.title} className="w-full h-full object-cover" />
+          <div className="flex snap-x snap-mandatory gap-0 overflow-x-auto">
+            {images.map((img) => {
+              const src = mediaUrl(img.url);
+              const isVideo = img.media_type === "video";
+              return (
+                <div key={img.id} className="relative h-[180px] w-full shrink-0 snap-center">
+                  {isVideo ? (
+                    <video src={src} controls className="h-full w-full object-cover" preload="metadata" />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={src} alt={property.title} className="h-full w-full object-cover" />
+                  )}
+                </div>
+              );
+            })}
+          </div>
         ) : (
-          <span>{property.emoji}</span>
+          <div className="flex h-[105px] items-center justify-center text-5xl">
+            <span>{property.emoji}</span>
+          </div>
+        )}
+        {images.length > 1 && (
+          <p className="py-1 text-center text-[9px] text-gray-400">
+            {images.length} médias — faites défiler
+          </p>
         )}
       </div>
 

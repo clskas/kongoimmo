@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
+import '../config/api_config.dart';
 import '../models/property.dart';
 import '../providers/auth_provider.dart';
 import '../providers/exchange_rate_provider.dart';
@@ -34,12 +36,18 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
   List<dynamic> _priceHistory = [];
   Map<String, dynamic>? _communeInfo;
   bool _loadingExtra = false;
+  List<Map<String, dynamic>> _media = [];
 
   @override
   void initState() { super.initState(); _load(); }
 
   @override
   void dispose() { _commentCtrl.dispose(); super.dispose(); }
+
+  String _absUrl(String url) {
+    if (url.startsWith('http')) return url;
+    return '${ApiConfig.baseUrl}$url';
+  }
 
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
@@ -48,10 +56,18 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
       if (!mounted) return;
       setState(() { _property = p; _loading = false; });
       _loadExtra();
+      _loadMedia();
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() { _error = e.message; _loading = false; });
     }
+  }
+
+  Future<void> _loadMedia() async {
+    try {
+      final list = await _api.getPropertyMedia(widget.propertyId);
+      if (mounted) setState(() => _media = list);
+    } catch (_) {}
   }
 
   Future<void> _loadExtra() async {
@@ -211,10 +227,49 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          Container(height: 105, alignment: Alignment.center,
-            decoration: BoxDecoration(gradient: const LinearGradient(colors: [AppColors.cream, Color(0xFFFDDFA0)]), borderRadius: BorderRadius.circular(12)),
-            child: Text(p.emoji, style: const TextStyle(fontSize: 48)),
-          ),
+          if (_media.isEmpty)
+            Container(
+              height: 105,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [AppColors.cream, Color(0xFFFDDFA0)]),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(p.emoji, style: const TextStyle(fontSize: 48)),
+            )
+          else
+            SizedBox(
+              height: 200,
+              child: PageView.builder(
+                itemCount: _media.length,
+                itemBuilder: (_, i) {
+                  final m = _media[i];
+                  final isVideo = (m['media_type'] ?? m['mediaType']) == 'video';
+                  final url = _absUrl(m['url'] as String);
+                  if (isVideo) {
+                    return _InlineVideo(url: url, key: ValueKey(m['id']));
+                  }
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      url,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      errorBuilder: (_, __, ___) => Center(child: Text(p.emoji, style: const TextStyle(fontSize: 48))),
+                    ),
+                  );
+                },
+              ),
+            ),
+          if (_media.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                '${_media.length} médias · glissez pour parcourir',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 10, color: Colors.grey),
+              ),
+            ),
           const SizedBox(height: 10),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -333,6 +388,71 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
             ]))),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _InlineVideo extends StatefulWidget {
+  final String url;
+  const _InlineVideo({super.key, required this.url});
+
+  @override
+  State<_InlineVideo> createState() => _InlineVideoState();
+}
+
+class _InlineVideoState extends State<_InlineVideo> {
+  late final VideoPlayerController _ctrl;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      ..initialize().then((_) {
+        if (mounted) setState(() => _ready = true);
+      });
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: ColoredBox(
+        color: Colors.black,
+        child: !_ready
+            ? const Center(child: CircularProgressIndicator(color: AppColors.gold, strokeWidth: 2))
+            : Stack(
+                alignment: Alignment.center,
+                children: [
+                  AspectRatio(
+                    aspectRatio: _ctrl.value.aspectRatio == 0 ? 16 / 9 : _ctrl.value.aspectRatio,
+                    child: VideoPlayer(_ctrl),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                      _ctrl.value.isPlaying ? Icons.pause_circle : Icons.play_circle,
+                      color: Colors.white,
+                      size: 48,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        if (_ctrl.value.isPlaying) {
+                          _ctrl.pause();
+                        } else {
+                          _ctrl.play();
+                        }
+                      });
+                    },
+                  ),
+                ],
+              ),
       ),
     );
   }
