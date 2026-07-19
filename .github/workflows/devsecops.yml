@@ -77,12 +77,27 @@ jobs:
     name: 2 — Quality gates
     needs: security-scan
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: kongoimmo
+          POSTGRES_PASSWORD: kongoimmo_test
+          POSTGRES_DB: kongoimmo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kongoimmo -d kongoimmo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     strategy:
+      fail-fast: false
       matrix:
         include:
           - name: api
             dir: api
-            extra: npm run docs:check && npx jest --config jest.config.js --runInBand --testPathPattern=unit
+            extra: npm run docs:check && npm run test:db:init && npx jest --config jest.config.js --runInBand --testPathPattern=unit --forceExit
           - name: web
             dir: web
             extra: echo "web ok"
@@ -101,6 +116,11 @@ jobs:
         working-directory: ${{ matrix.dir }}
         env:
           NEXT_PUBLIC_API_URL: http://localhost:4000
+          DATABASE_URL: postgresql://kongoimmo:kongoimmo_test@localhost:5432/kongoimmo_test
+          NODE_ENV: test
+          OTP_MOCK: "true"
+          JWT_SECRET: kongoimmo-test-jwt-secret-quality
+          CI: "true"
         run: |
           npm ci
           npm run lint
