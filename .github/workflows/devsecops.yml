@@ -46,7 +46,7 @@ jobs:
           npm audit --audit-level=${{ env.AUDIT_LEVEL }}
 
       - name: Trivy filesystem scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -235,7 +235,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Trivy scan API image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-api:${{ steps.tags.outputs.sha_tag }}
           format: sarif
@@ -245,7 +245,7 @@ jobs:
           ignore-unfixed: true
 
       - name: Trivy scan Web image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/kongoimmo-web:${{ steps.tags.outputs.sha_tag }}
           format: sarif
