@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import readline from 'node:readline';
 import pg from 'pg';
 import dotenv from 'dotenv';
+import { buildPoolConfig } from '../src/database/pool-config';
 
 dotenv.config({ path: join(__dirname, '..', '.env') });
 
@@ -52,7 +53,7 @@ async function main() {
     process.exit(1);
   }
 
-  const pool = new pg.Pool({ connectionString: DATABASE_URL });
+  const pool = new pg.Pool(buildPoolConfig(DATABASE_URL));
   const client = await pool.connect();
 
   try {

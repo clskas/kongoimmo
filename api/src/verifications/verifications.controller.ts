@@ -3,6 +3,13 @@ import { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { DatabaseService } from '../database/database.service';
 
+/** Prod : auto-approve OFF sauf OTP_MOCK=true. Dev : ON sauf OTP_MOCK=false. */
+function isVerificationMockEnabled(): boolean {
+  return process.env.NODE_ENV === 'production'
+    ? process.env.OTP_MOCK === 'true'
+    : process.env.OTP_MOCK !== 'false';
+}
+
 @Controller('verifications')
 export class VerificationsController {
   constructor(private db: DatabaseService) {}
@@ -27,10 +34,11 @@ export class VerificationsController {
       `INSERT INTO verifications (user_id, type, status, document_url) VALUES ($1, 'identity', 'pending', $2) RETURNING *`,
       [(req as any).user.id, documentUrl || 'mock://cni-upload.jpg']
     );
-    if (process.env.OTP_MOCK !== 'false') {
+    if (isVerificationMockEnabled()) {
       await this.db.query('UPDATE verifications SET status = $1, reviewed_at = NOW() WHERE id = $2',
         ['approved', result.rows[0].id]);
       await this.db.query("UPDATE users SET trust_level = '1' WHERE id = $1", [(req as any).user.id]);
+      result.rows[0].status = 'approved';
     }
     return { message: 'Vérification identité soumise', verification: result.rows[0] };
   }
@@ -45,7 +53,7 @@ export class VerificationsController {
        VALUES ($1, $2, 'property_title', 'pending', $3) RETURNING *`,
       [(req as any).user.id, propertyId, documentUrl || 'mock://title-deed.jpg']
     );
-    if (process.env.OTP_MOCK !== 'false') {
+    if (isVerificationMockEnabled()) {
       await this.db.query(
         'UPDATE verifications SET status = $1, reviewed_at = NOW() WHERE id = $2',
         ['approved', result.rows[0].id]
@@ -54,6 +62,7 @@ export class VerificationsController {
         "UPDATE properties SET verification_badge = 'certified' WHERE id = $1",
         [propertyId]
       );
+      result.rows[0].status = 'approved';
     }
     return { message: 'Vérification bien / titre de propriété soumise', verification: result.rows[0] };
   }

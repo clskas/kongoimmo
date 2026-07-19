@@ -7,6 +7,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from 'pg';
 import dotenv from 'dotenv';
+import { buildPoolConfig } from '../src/database/pool-config';
 
 dotenv.config({ path: join(__dirname, '..', '.env') });
 
@@ -22,7 +23,7 @@ const file = existsSync(sqlPath) ? sqlPath : fallback;
 
 async function main() {
   const sql = readFileSync(file, 'utf8');
-  const client = new Client({ connectionString: DATABASE_URL });
+  const client = new Client(buildPoolConfig(DATABASE_URL));
   await client.connect();
   console.log(`[seed:e2e] Applying ${file}…`);
   try {
