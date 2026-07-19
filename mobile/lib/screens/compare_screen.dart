@@ -88,9 +88,9 @@ class _CompareScreenState extends State<CompareScreen> {
         ...list.map((p) => Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Row(children: [
-            Text(p.title, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.earth), overflow: TextOverflow.ellipsis),
-            const Spacer(),
-            Text(render(p), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+            Expanded(child: Text(p.title, maxLines: 1, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.earth), overflow: TextOverflow.ellipsis)),
+            const SizedBox(width: 8),
+            Flexible(child: Text(render(p), textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
           ]),
         )),
       ]),
@@ -98,7 +98,8 @@ class _CompareScreenState extends State<CompareScreen> {
   }
 
   final _rows = <Map<String, dynamic>>[
-    {'label': 'Prix', 'render': (Property p) => '${formatUsd(p.priceUsd)}${p.listingType == 'rent' ? '/mois' : ''}'},
+    {'label': 'Prix USD', 'render': (Property p) => '${formatUsd(p.priceUsd)}${p.listingType == 'rent' ? '/mois' : ''}'},
+    {'label': 'Prix FC', 'render': (Property p) => '≈ ${formatCdf(usdToCdf(p.priceUsd, priceCdf: p.priceCdf))}'},
     {'label': 'Type', 'render': (Property p) => p.propertyType == 'house' ? 'Maison' : p.propertyType == 'apartment' ? 'Appartement' : p.propertyType == 'villa' ? 'Villa' : p.propertyType == 'bureau' ? 'Bureau' : p.propertyType == 'terrain' ? 'Terrain' : (p.propertyType.isNotEmpty ? p.propertyType : '-')},
     {'label': 'Surface', 'render': (Property p) => p.areaSqm != null ? '${p.areaSqm!.round()} m²' : '-'},
     {'label': 'Chambres', 'render': (Property p) => p.bedrooms.toString()},

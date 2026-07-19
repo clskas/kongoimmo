@@ -146,7 +146,7 @@ Base de test : port **5435**.
 |------|---------|--------------------|
 | EPIC 1 Recherche | US-01…04 | **OK** — filtres, carte, USD/CDF |
 | EPIC 1 suite | US-05 favoris | **OK** (alertes push : mock / non livré) |
-| EPIC 1 suite | US-06 offline | **KO** — hors scope démo |
+| EPIC 1 suite | US-06 offline | **OK (partiel)** — cache biens/messages + file d’attente chat |
 | EPIC 2 Annonces | US-07…11 | **OK** — publier / stats vues |
 | EPIC 3 Confiance | US-12…16 | **OK (mock)** — auto-approve si `OTP_MOCK=true` |
 | EPIC 4 Escrow | US-17…19 | **OK (simulé)** — 5 étapes sans Mobile Money réel |

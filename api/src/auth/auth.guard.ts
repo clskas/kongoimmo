@@ -39,5 +39,11 @@ export class OptionalAuthGuard implements CanActivate {
 }
 
 export function signToken(user: { id: string; phone: string; role: string }): string {
-  return jwt.sign(user, JWT_SECRET, { expiresIn: '7d' });
+  // Session longue : l'utilisateur reste connecté jusqu'à déconnexion explicite
+  // (territoire RDC / réseaux instables — évite re-SMS OTP fréquents)
+  return jwt.sign(
+    { id: user.id, userId: user.id, phone: user.phone, role: user.role },
+    JWT_SECRET,
+    { expiresIn: '365d' },
+  );
 }

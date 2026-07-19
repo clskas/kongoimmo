@@ -1,7 +1,12 @@
 # APIs Externes — KongoImmo
 
+> **Clés à renseigner :** copier [`config/API_KEYS.env.example`](config/API_KEYS.env.example) → `config/API_KEYS.env`  
+> Checklist go-live : [`docs/PRODUCTION.md`](docs/PRODUCTION.md)
+
+L’app est complète en **mode mock**. Seules les clés ci-dessous manquent pour la production.
+
 ## 1. Base de données
-| Service | PostgreSQL 16 + PostGIS |
+| Service | PostgreSQL (SmarterASP, sans PostGIS) |
 |---|---|
 | Driver | `pg` (npm) |
 | Docker | `postgis/postgis:16-3.4` |
@@ -46,12 +51,13 @@
 | Statut | **Actif** |
 
 ## 7. Authentification
-| Service | JWT (jsonwebtoken) + OTP |
+| Service | JWT + OTP + PIN local |
 |---|---|
-| Type | OTP téléphone + JWT maison |
+| Type | OTP téléphone (1ère fois / reset) + JWT longue durée (365 j) + PIN local |
 | Env | `JWT_SECRET`, `OTP_MOCK` |
-| SMS | Via adaptateur **SerdiPay** si `SERDIPAY_SMS_PATH` + clés ; sinon mock console/DB |
-| Statut | **Actif (mock SMS par défaut)** |
+| SMS | Via SerdiPay si configuré ; sinon mock — **PIN local** évite SMS à chaque ouverture |
+| Session | Persistante jusqu’à déconnexion explicite |
+| Statut | **Actif** |
 
 ## 8. API interne (NestJS)
 | URL | `http://localhost:4000` |

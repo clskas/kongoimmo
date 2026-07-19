@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/property.dart';
 import '../providers/auth_provider.dart';
+import '../providers/exchange_rate_provider.dart';
 import '../services/api_client.dart';
 import '../theme/app_colors.dart';
 import '../theme/trust_badge.dart';
@@ -282,9 +283,18 @@ class _FavoriteCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Text(
-                          '${formatUsd(p.priceUsd)}${p.listingType == 'rent' ? '/mois' : ''}',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.gold),
+                        Expanded(
+                          child: Text(
+                            formatDualPrice(
+                              p.priceUsd,
+                              rate: context.watch<ExchangeRateProvider>().rate,
+                              priceCdf: p.priceCdf,
+                              perMonth: p.listingType == 'rent',
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.gold),
+                          ),
                         ),
                         const SizedBox(width: 6),
                         TrustBadge(

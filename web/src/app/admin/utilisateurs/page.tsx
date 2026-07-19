@@ -76,7 +76,7 @@ export default function AdminUsersPage() {
           ))}
         </div>
       ) : (
-        <div className="rounded-lg border bg-white shadow-sm overflow-hidden">
+        <div className="rounded-lg border bg-white shadow-sm overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-cream text-[10px] text-gray-600">
               <tr>

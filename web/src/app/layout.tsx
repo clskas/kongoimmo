@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { CompareProvider } from "@/contexts/CompareContext";
 import { SocketProvider } from "@/contexts/SocketContext";
+import { ExchangeRateProvider } from "@/contexts/ExchangeRateContext";
+import { PinGate } from "@/components/PinGate";
 import { I18nProvider } from "@/i18n/context";
 import "./globals.css";
 
@@ -27,9 +29,13 @@ export default function RootLayout({
       <body className="antialiased min-h-screen bg-sand text-ink">
         <I18nProvider>
           <AuthProvider>
-            <SocketProvider>
-              <CompareProvider>{children}</CompareProvider>
-            </SocketProvider>
+            <ExchangeRateProvider>
+              <SocketProvider>
+                <CompareProvider>
+                  <PinGate>{children}</PinGate>
+                </CompareProvider>
+              </SocketProvider>
+            </ExchangeRateProvider>
           </AuthProvider>
         </I18nProvider>
       </body>

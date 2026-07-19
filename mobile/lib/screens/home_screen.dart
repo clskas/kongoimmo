@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../models/property.dart';
+import '../providers/exchange_rate_provider.dart';
 import '../services/api_client.dart';
 import '../theme/app_colors.dart';
 import '../theme/trust_badge.dart';
@@ -126,6 +128,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _propertyCard(Property p) {
     final variant = badgeVariant(p.verificationBadge);
+    final rate = context.watch<ExchangeRateProvider>().rate;
+    final dual = formatDualPrice(
+      p.priceUsd,
+      rate: rate,
+      priceCdf: p.priceCdf,
+      perMonth: p.listingType == 'rent',
+    );
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
@@ -137,11 +146,12 @@ class _HomeScreenState extends State<HomeScreen> {
             decoration: const BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.vertical(top: Radius.circular(11))),
             child: Text(p.emoji, style: const TextStyle(fontSize: 32))),
           Padding(padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(p.title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-            Text('${formatUsd(p.priceUsd)}${p.listingType == 'rent' ? '/mois' : ''}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.gold)),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text('📍 ${p.commune}', style: const TextStyle(fontSize: 9, color: Colors.grey)),
-              TrustBadge(label: badgeLabel(p.verificationBadge), variant: variant),
+            Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+            Text(dual, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.gold)),
+            const SizedBox(height: 4),
+            Row(children: [
+              Expanded(child: Text('📍 ${p.commune}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Colors.grey))),
+              Flexible(child: TrustBadge(label: badgeLabel(p.verificationBadge), variant: variant)),
             ]),
           ])),
         ]),

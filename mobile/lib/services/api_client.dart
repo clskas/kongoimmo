@@ -4,6 +4,7 @@ import '../config/api_config.dart';
 import '../models/property.dart';
 import '../models/user_verification.dart';
 import 'auth_service.dart';
+import 'offline_cache.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -43,18 +44,30 @@ class ApiClient {
   }
 
   Future<List<Property>> getProperties({Map<String, String>? filters}) async {
+    final cacheKey = 'properties_${filters?.entries.map((e) => '${e.key}=${e.value}').join('&') ?? 'all'}';
     try {
       final res = await _client
           .get(_uri('/properties', filters), headers: await _headers())
           .timeout(const Duration(seconds: 15));
-      return _handleResponse(res, (data) {
-        final list = data is Map<String, dynamic> && data['data'] != null
+      List<dynamic> rawList = [];
+      final list = await _handleResponse(res, (data) {
+        rawList = data is Map<String, dynamic> && data['data'] != null
             ? data['data'] as List<dynamic>
             : data as List<dynamic>;
-        return list.map((e) => Property.fromJson(e as Map<String, dynamic>)).toList();
+        return rawList.map((e) => Property.fromJson(e as Map<String, dynamic>)).toList();
       });
-    } on ApiException { rethrow; } catch (_) {
-      throw const ApiException('Impossible de joindre l\'API.');
+      await OfflineCache.putJson(cacheKey, rawList);
+      return list;
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      final cached = await OfflineCache.getJson<List<dynamic>>(cacheKey);
+      if (cached != null) {
+        return cached
+            .map((e) => Property.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+      }
+      throw const ApiException('Hors ligne — aucune donnée en cache.');
     }
   }
 
@@ -116,10 +129,18 @@ class ApiClient {
   }
 
   Future<List<dynamic>> getConversations() async {
-    final res = await _client
-        .get(_uri('/conversations'), headers: await _headers(auth: true))
-        .timeout(const Duration(seconds: 15));
-    return _handleResponse(res, (data) => data as List<dynamic>);
+    try {
+      final res = await _client
+          .get(_uri('/conversations'), headers: await _headers(auth: true))
+          .timeout(const Duration(seconds: 15));
+      final list = await _handleResponse(res, (data) => data as List<dynamic>);
+      await OfflineCache.putJson('conversations', list);
+      return list;
+    } catch (_) {
+      final cached = await OfflineCache.getJson<List<dynamic>>('conversations');
+      if (cached != null) return cached;
+      rethrow;
+    }
   }
 
   Future<Map<String, dynamic>> createConversation(String recipientId, {String? propertyId}) async {
@@ -131,18 +152,41 @@ class ApiClient {
   }
 
   Future<List<dynamic>> getMessages(String conversationId) async {
-    final res = await _client
-        .get(_uri('/conversations/$conversationId/messages'), headers: await _headers(auth: true))
-        .timeout(const Duration(seconds: 15));
-    return _handleResponse(res, (data) => data as List<dynamic>);
+    try {
+      final res = await _client
+          .get(_uri('/conversations/$conversationId/messages'), headers: await _headers(auth: true))
+          .timeout(const Duration(seconds: 15));
+      final list = await _handleResponse(res, (data) => data as List<dynamic>);
+      await OfflineCache.putJson('messages_$conversationId', list);
+      return list;
+    } catch (_) {
+      final cached = await OfflineCache.getJson<List<dynamic>>('messages_$conversationId');
+      if (cached != null) return cached;
+      rethrow;
+    }
   }
 
   Future<Map<String, dynamic>> sendMessage(String conversationId, String body) async {
-    final res = await _client
-        .post(_uri('/conversations/$conversationId/messages'), headers: await _headers(auth: true),
-          body: jsonEncode({'body': body}))
-        .timeout(const Duration(seconds: 15));
-    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+    try {
+      final res = await _client
+          .post(_uri('/conversations/$conversationId/messages'), headers: await _headers(auth: true),
+            body: jsonEncode({'body': body}))
+          .timeout(const Duration(seconds: 15));
+      return _handleResponse(res, (data) => data as Map<String, dynamic>);
+    } catch (_) {
+      await OfflineCache.enqueue({
+        'type': 'send_message',
+        'conversationId': conversationId,
+        'body': body,
+      });
+      return {
+        'id': 'local_${DateTime.now().millisecondsSinceEpoch}',
+        'conversation_id': conversationId,
+        'body': body,
+        'pending': true,
+        'created_at': DateTime.now().toIso8601String(),
+      };
+    }
   }
 
   Future<void> addFavorite(String propertyId) async {

@@ -98,8 +98,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
-            onPressed: () => auth.logout(),
             tooltip: 'Déconnexion',
+            onPressed: () async {
+              final choice = await showDialog<String>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Déconnexion'),
+                  content: const Text(
+                    'Restant connecté : prochain accès via PIN (sans SMS).\n'
+                    'Déconnexion totale : un SMS OTP sera requis.',
+                  ),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, 'session'),
+                      child: const Text('Déconnexion'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, 'full'),
+                      child: const Text('Tout effacer'),
+                    ),
+                  ],
+                ),
+              );
+              if (!context.mounted) return;
+              if (choice == 'session') {
+                await auth.logout();
+              } else if (choice == 'full') {
+                await auth.logoutAndClearPin();
+              } else {
+                return;
+              }
+              if (!context.mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (_) => false,
+              );
+            },
           ),
         ],
       ),

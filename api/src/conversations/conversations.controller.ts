@@ -16,18 +16,49 @@ export class ConversationsController {
 
   @Get()
   async findAll(@Req() req: Request) {
+    const userId = (req as any).user.id;
     const result = await this.db.query(
-      `SELECT c.*, p.title AS property_title,
+      `SELECT c.*,
+        p.title AS property_title,
+        p.emoji AS property_emoji,
+        other.id AS other_user_id,
+        COALESCE(other.full_name, other.phone) AS other_user_name,
+        COALESCE(other.avatar_initials, LEFT(COALESCE(other.full_name, other.phone, '?'), 2)) AS other_user_initials,
         (SELECT body FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_message,
         (SELECT created_at FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_message_at
        FROM conversations c
-       JOIN conversation_participants cp ON cp.conversation_id = c.id
+       JOIN conversation_participants cp ON cp.conversation_id = c.id AND cp.user_id = $1
        LEFT JOIN properties p ON p.id = c.property_id
-       WHERE cp.user_id = $1
-       ORDER BY c.updated_at DESC`,
-      [(req as any).user.id]
+       LEFT JOIN LATERAL (
+         SELECT u.id, u.full_name, u.phone, u.avatar_initials
+         FROM conversation_participants cp2
+         JOIN users u ON u.id = cp2.user_id
+         WHERE cp2.conversation_id = c.id AND cp2.user_id != $1
+         LIMIT 1
+       ) other ON true
+       ORDER BY COALESCE(
+         (SELECT created_at FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1),
+         c.updated_at
+       ) DESC`,
+      [userId],
     );
-    return result.rows;
+    return result.rows.map((row) => ({
+      ...row,
+      participants: row.other_user_id
+        ? [
+            {
+              id: row.other_user_id,
+              full_name: row.other_user_name,
+              name: row.other_user_name,
+              avatar_initials: row.other_user_initials,
+            },
+          ]
+        : [],
+      last_message:
+        row.last_message != null
+          ? { body: row.last_message, created_at: row.last_message_at }
+          : null,
+    }));
   }
 
   @Post()

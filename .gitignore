@@ -27,5 +27,6 @@ api/logs.txt
 api/src.express-backup/
 api/migrations.express-backup/
 api/tests.express-backup/
+config/API_KEYS.env
 api/uploads/
 *.tsbuildinfo

@@ -81,11 +81,18 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final body = _ctrl.text.trim();
     if (body.isEmpty) return;
     setState(() => _sending = true);
+    final userId = context.read<AuthProvider>().user?['id'];
     try {
       final msg = await _api.sendMessage(widget.conversationId, body);
       if (mounted) {
-        setState(() => _messages.add(msg));
-        _ctrl.clear();
+        setState(() {
+          _messages.add({
+            ...msg,
+            'sender_id': msg['sender_id'] ?? userId,
+          });
+          _ctrl.clear();
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollDown());
       }
     } catch (_) {}
     if (mounted) setState(() => _sending = false);
@@ -129,9 +136,22 @@ class _ConversationScreenState extends State<ConversationScreen> {
                             child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                               Text(m['body'] ?? '', style: TextStyle(fontSize: 13, color: isMe ? Colors.white : Colors.black87)),
                               const SizedBox(height: 2),
-                              Text(
-                                m['created_at']?.toString().substring(11, 16) ?? '',
-                                style: TextStyle(fontSize: 9, color: isMe ? Colors.white70 : Colors.grey),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (m['pending'] == true)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 4),
+                                      child: Text('⏳ hors ligne',
+                                          style: TextStyle(fontSize: 8, color: isMe ? Colors.white70 : Colors.grey)),
+                                    ),
+                                  Text(
+                                    (m['created_at']?.toString().length ?? 0) >= 16
+                                        ? m['created_at'].toString().substring(11, 16)
+                                        : '',
+                                    style: TextStyle(fontSize: 9, color: isMe ? Colors.white70 : Colors.grey),
+                                  ),
+                                ],
                               ),
                             ]),
                           ),

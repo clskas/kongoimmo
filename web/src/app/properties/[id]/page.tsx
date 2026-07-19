@@ -143,8 +143,11 @@ export default function PropertyDetailPage({ params }: Props) {
       </div>
       <div className="mb-1 text-lg font-bold text-gold">
         {formatUsd(property.priceUsd)}
-        {property.listingType === "rent" && <span className="text-[10px] font-normal text-gray-400"> / mois · ≈ {formatCdf(cdf)}</span>}
+        {property.listingType === "rent" && (
+          <span className="text-[10px] font-normal text-gray-400"> / mois</span>
+        )}
       </div>
+      <div className="mb-2.5 text-[11px] text-gray-500">≈ {formatCdf(cdf)}</div>
       <div className="mb-2.5 flex flex-wrap gap-1">
         {property.bedrooms > 0 && <Badge variant="neutral" className="text-[8px]">{property.bedrooms} {t.property.bedrooms}</Badge>}
         {property.bathrooms > 0 && <Badge variant="neutral" className="text-[8px]">{property.bathrooms} {property.bathrooms > 1 ? t.property.bathrooms : t.property.bathroom}</Badge>}

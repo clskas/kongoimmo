@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/property.dart';
 import '../providers/compare_provider.dart';
+import '../providers/exchange_rate_provider.dart';
 import '../services/api_client.dart';
 import '../theme/app_colors.dart';
 import '../theme/trust_badge.dart';
@@ -265,37 +266,48 @@ class _SearchScreenState extends State<SearchScreen> {
                                 return Card(
                                   margin: const EdgeInsets.only(bottom: 8),
                                   child: ListTile(
+                                    isThreeLine: true,
                                     leading: Container(
                                       width: 48, height: 48, alignment: Alignment.center,
                                       decoration: const BoxDecoration(color: AppColors.cream),
                                       child: Text(p.emoji),
                                     ),
-                                    title: Text(p.title, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                                    title: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
                                     subtitle: Text(
-                                      formatUsd(p.priceUsd),
-                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.gold),
+                                      formatDualPrice(
+                                        p.priceUsd,
+                                        rate: context.watch<ExchangeRateProvider>().rate,
+                                        priceCdf: p.priceCdf,
+                                        perMonth: p.listingType == 'rent',
+                                      ),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.gold),
                                     ),
-                                    trailing: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Consumer<CompareProvider>(
-                                          builder: (context, cp, _) => IconButton(
-                                            icon: Icon(
-                                              cp.has(p.id) ? Icons.balance : Icons.balance_outlined,
-                                              size: 18,
-                                              color: cp.has(p.id) ? AppColors.gold : Colors.grey,
+                                    trailing: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Consumer<CompareProvider>(
+                                            builder: (context, cp, _) => IconButton(
+                                              icon: Icon(
+                                                cp.has(p.id) ? Icons.balance : Icons.balance_outlined,
+                                                size: 18,
+                                                color: cp.has(p.id) ? AppColors.gold : Colors.grey,
+                                              ),
+                                              onPressed: () => cp.toggle(p.id),
+                                              padding: EdgeInsets.zero,
+                                              constraints: const BoxConstraints(),
                                             ),
-                                            onPressed: () => cp.toggle(p.id),
-                                            padding: EdgeInsets.zero,
-                                            constraints: const BoxConstraints(),
                                           ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        TrustBadge(
-                                          label: p.listingLabel,
-                                          variant: badgeVariant(p.verificationBadge),
-                                        ),
-                                      ],
+                                          const SizedBox(width: 4),
+                                          TrustBadge(
+                                            label: p.listingLabel,
+                                            variant: badgeVariant(p.verificationBadge),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                     onTap: () => Navigator.of(context).push(
                                       MaterialPageRoute(builder: (_) => PropertyDetailScreen(propertyId: p.id)),
@@ -322,8 +334,12 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                   child: Row(
                     children: [
-                      Text('⚖ ${cp.count} bien${cp.count > 1 ? 's' : ''} sélectionné${cp.count > 1 ? 's' : ''}',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.earth)),
+                      Expanded(
+                        child: Text('⚖ ${cp.count} bien${cp.count > 1 ? 's' : ''} sélectionné${cp.count > 1 ? 's' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.earth)),
+                      ),
                       const Spacer(),
                       TextButton(
                         onPressed: () { cp.clear(); },

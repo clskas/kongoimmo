@@ -4,7 +4,7 @@ import '../providers/auth_provider.dart';
 import '../theme/app_colors.dart';
 import 'home_screen.dart';
 import 'search_screen.dart';
-import 'favorites_screen.dart';
+import 'conversations_screen.dart';
 import 'trust_screen.dart';
 import 'escrow_screen.dart';
 import 'profile_screen.dart';
@@ -12,6 +12,7 @@ import 'gestion_screen.dart';
 import 'contracts_screen.dart';
 import 'visit_slots_screen.dart';
 import 'upload_photo_screen.dart';
+import 'favorites_screen.dart';
 import 'login/login_screen.dart';
 
 class MainShell extends StatefulWidget {
@@ -30,6 +31,7 @@ class _MainShellState extends State<MainShell> {
 
   void _showMoreSheet() {
     final items = <_MoreItem>[
+      _MoreItem('❤', 'Favoris', const FavoritesScreen()),
       _MoreItem('🏠', 'Gestion', const GestionScreen()),
       _MoreItem('📄', 'Contrats', const ContractsScreen()),
       _MoreItem('📅', 'Créneaux', const VisitSlotsScreen()),
@@ -96,7 +98,7 @@ class _MainShellState extends State<MainShell> {
         onPaymentTap: () => setState(() => _index = 4),
       ),
       const SearchScreen(),
-      const FavoritesScreen(),
+      const ConversationsScreen(),
       const TrustScreen(),
       const EscrowScreen(),
       const ProfileScreen(),
@@ -118,7 +120,7 @@ class _MainShellState extends State<MainShell> {
           selectedIndex: _index,
           onDestinationSelected: (i) {
             final auth = context.read<AuthProvider>();
-            if (i == 5 && !auth.isAuthenticated) {
+            if ((i == 2 || i == 5) && !auth.isAuthenticated) {
               Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => const LoginScreen()));
               return;
@@ -139,9 +141,9 @@ class _MainShellState extends State<MainShell> {
                 label: 'Accueil'),
             NavigationDestination(icon: Icon(Icons.search), label: 'Recherche'),
             NavigationDestination(
-                icon: Icon(Icons.favorite_outline),
-                selectedIcon: Icon(Icons.favorite),
-                label: 'Favoris'),
+                icon: Icon(Icons.chat_bubble_outline),
+                selectedIcon: Icon(Icons.chat_bubble),
+                label: 'Messages'),
             NavigationDestination(
                 icon: Icon(Icons.verified_user_outlined),
                 selectedIcon: Icon(Icons.verified_user),

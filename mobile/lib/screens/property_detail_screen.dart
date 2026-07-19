@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/property.dart';
 import '../providers/auth_provider.dart';
+import '../providers/exchange_rate_provider.dart';
 import '../services/api_client.dart';
 import '../theme/app_colors.dart';
 import '../theme/trust_badge.dart';
@@ -10,6 +11,7 @@ import '../utils/format.dart';
 import '../widgets/ad_banner.dart';
 import '../widgets/api_error_view.dart';
 import 'conversation_screen.dart';
+import 'escrow_screen.dart';
 import 'login/login_screen.dart';
 
 class PropertyDetailScreen extends StatefulWidget {
@@ -187,7 +189,14 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
     }
 
     final p = _property!;
-    final cdf = p.priceCdf ?? p.priceUsd * 2800;
+    final rate = context.watch<ExchangeRateProvider>().rate;
+    final dual = formatDualPrice(
+      p.priceUsd,
+      rate: rate,
+      priceCdf: p.priceCdf,
+      perMonth: p.listingType == 'rent',
+      compact: false,
+    );
     final chips = <String>[
       if (p.bedrooms > 0) '${p.bedrooms} chambres',
       if (p.bathrooms > 0) '${p.bathrooms} salles de bain',
@@ -223,8 +232,10 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
             ]),
           ]),
           const SizedBox(height: 8),
-          Text('${formatUsd(p.priceUsd)}${p.listingType == 'rent' ? ' / mois' : ''} · ≈ ${formatCdf(cdf)}',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.gold)),
+          Text(dual,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.gold, height: 1.25)),
           if (p.description != null) ...[const SizedBox(height: 8), Text(p.description!, style: const TextStyle(fontSize: 11, color: Colors.grey))],
           const SizedBox(height: 10),
           Wrap(spacing: 4, runSpacing: 4, children: chips.map((e) => TrustBadge(label: e, variant: BadgeVariant.neutral)).toList()),
@@ -237,7 +248,7 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
                 CircleAvatar(backgroundColor: AppColors.cream, child: Text(p.owner!.initials, style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700))),
                 const SizedBox(width: 9),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(p.owner!.name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                  Text(p.owner!.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                   Text('${p.owner!.rating} ⭐', style: const TextStyle(fontSize: 9, color: Colors.grey)),
                 ])),
                 const TrustBadge(label: '✓ Vérifié', variant: BadgeVariant.success),
@@ -246,7 +257,9 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
           ],
           const SizedBox(height: 12),
           SizedBox(width: double.infinity, child: ElevatedButton(
-            onPressed: auth.isAuthenticated ? () {} : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
+            onPressed: auth.isAuthenticated
+                ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EscrowScreen()))
+                : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
             child: const Text('🔒 Payer le loyer en sécurité'),
           )),
           const SizedBox(height: 8),
