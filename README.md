@@ -26,6 +26,12 @@ KongoImmo/
 └── README.md
 ```
 
+## Mise en ligne
+
+- Audit et feuille de route : [docs/AUDIT-2026-12.md](docs/AUDIT-2026-12.md)
+- Backend sur Hetzner : [docs/DEPLOY-HETZNER.md](docs/DEPLOY-HETZNER.md)
+- Google Play / App Store : [docs/MOBILE-STORES.md](docs/MOBILE-STORES.md)
+
 ## Prérequis
 
 - **Node.js** 20+

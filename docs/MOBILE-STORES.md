@@ -1,35 +1,76 @@
-# Checklist publication stores — KongoImmo (Flutter)
+# Publication Google Play & App Store — KongoImmo (Flutter)
 
-Soumission **manuelle** après builds release (hors automatisation CI).
+Identifiant d'application (Android + iOS) : **`com.afrisoft.kongoimmo`** — ne plus le changer après
+la première publication.
 
-## Android (Play Store)
+## Déjà prêt dans le code
 
-- [ ] `applicationId` / package name final (`com.afrisoft.kongoimmo` ou équivalent)
-- [ ] Keystore release + `key.properties` (jamais committer le keystore)
-- [ ] Icônes adaptive (mipmap) + feature graphic
-- [ ] Privacy policy URL publique
-- [ ] Permissions déclarées (localisation, caméra, stockage) justifiées
-- [ ] `flutter build appbundle --release`
-- [ ] Compte Google Play Console + listing FR (titre, description courte/longue, captures)
-- [ ] Contenu : classification PEGI / public cible, Data safety form
-- [ ] Test interne → closed → production
+- [x] `applicationId` / bundle ID définitifs (plus de `com.example`)
+- [x] Nom affiché « KongoImmo » (Android + iOS)
+- [x] Signature release Android via `android/key.properties` (modèle : `android/key.properties.example`)
+- [x] HTTP en clair interdit en release (autorisé seulement en debug pour l'API locale)
+- [x] Permissions Android réduites au strict nécessaire (Internet + caméra) — Photo Picker pour la galerie
+- [x] Projet iOS généré (`mobile/ios`), iPhone uniquement, portrait, iOS 13+
+- [x] Textes d'autorisation iOS (caméra, photos, micro) + `ITSAppUsesNonExemptEncryption=false`
+- [x] Icônes Android + iOS (sans transparence) générées depuis `assets/images/kongoimmologo.png`
+- [x] **Suppression de compte dans l'app** (Profil → Supprimer mon compte) + page web `/suppression-compte`
+- [x] **Politique de confidentialité** publique : `/confidentialite`
+- [x] URL API de production par défaut en release (`https://api.kongoimmo.cd`, surchargeable par `--dart-define=API_URL=…`)
+- [x] `codemagic.yaml` : builds iOS **sans Mac** + envoi TestFlight / piste interne Play
 
-## iOS (App Store)
+## Avant la soumission — à faire par vous
 
-- [ ] Bundle ID Apple Developer
-- [ ] Certificats + provisioning profiles
-- [ ] Icônes 1024×1024, screenshots iPhone
-- [ ] Privacy Nutrition Labels + usage strings (`NSLocation…`, `NSCamera…`)
-- [ ] `flutter build ipa --release`
-- [ ] App Store Connect listing FR
-- [ ] TestFlight puis soumission review
+### Comptes
+- [ ] **Google Play Console** : 25 USD une fois — compte *Organisation* (D-U-N-S requis, gratuit) recommandé :
+      un compte personnel récent doit faire un **test fermé de 14 jours avec 12 testeurs** avant la production.
+- [ ] **Apple Developer Program** : 99 USD/an — compte *Organisation* (D-U-N-S) pour afficher « Afrisoft » comme vendeur.
 
-## Config API prod
+### Android
+1. Créer la clé d'upload (une fois, à sauvegarder dans un coffre) :
+   ```powershell
+   keytool -genkey -v -keystore C:\keys\kongoimmo-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+   ```
+2. Copier `android/key.properties.example` → `android/key.properties` et remplir.
+3. Construire :
+   ```powershell
+   cd mobile; flutter build appbundle --release --dart-define=API_URL=https://api.kongoimmo.cd --dart-define=WEB_URL=https://kongoimmo.cd
+   ```
+   (Sur cette machine, si Gradle échoue avec *Unable to establish loopback connection* :
+   `$env:JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=C:/tmp/jdk-uds"` avant le build.)
+4. Play Console → créer l'app → activer **Play App Signing** → piste **Test interne** → importer `app-release.aab`.
+5. Fiche : titre (30 car.), description courte (80) / longue (4000) en FR, icône 512×512, bannière 1024×500,
+   au moins 2 captures téléphone.
+6. **Data safety** : téléphone, nom, photos/vidéos, messages, historique d'achats (escrow) ; chiffré en transit ;
+   suppression possible → URL `https://kongoimmo.cd/suppression-compte`.
+7. Classification du contenu (questionnaire IARC), public cible 18+, catégorie *Maison et habitat*,
+   déclaration « Application financière » : **oui** (paiements Mobile Money via SerdiPay).
+8. Test interne → test fermé → production (déploiement progressif 10 % → 100 %).
 
-- [ ] `API_URL` pointe vers l’API SmarterASP / prod
-- [ ] OTP réel (SerdiPay SMS) ou canal SMS alternatif
-- [ ] Deep links / universal links si messagerie ou partage
+### iOS (sans Mac : Codemagic)
+1. App Store Connect → *Mes apps* → nouvelle app, bundle `com.afrisoft.kongoimmo`, SKU `kongoimmo`.
+2. App Store Connect → Utilisateurs → **Clés API** → créer une clé « App Manager », l'ajouter dans Codemagic
+   (Integrations → App Store Connect, nom `KongoImmo ASC`).
+3. Codemagic : connecter le dépôt, groupe de variables `kongoimmo_prod` (`API_URL`, `WEB_URL`), lancer `ios-release`.
+4. TestFlight : tester sur iPhone réel (OTP, publication avec photo, messagerie, paiement).
+5. Fiche : captures **6,7"** (1290×2796) et **6,5"** obligatoires, description, mots-clés, URL support,
+   URL confidentialité `https://kongoimmo.cd/confidentialite`.
+6. **App Privacy** (étiquettes) : mêmes données que Data safety, « non utilisées pour le suivi ».
+7. **Compte de démonstration pour la review Apple** : la connexion se fait par SMS — fournir un numéro de test
+   dont l'OTP est fixe, sinon rejet garanti (guideline 2.1). Voir « Compte de review » ci-dessous.
+8. Soumettre. Délai habituel : 24–48 h.
 
-## Hors scope CI
+### Compte de review (Apple + Google)
+Les relecteurs ne reçoivent pas de SMS congolais. Sur le serveur, dans `.env` :
+`REVIEW_PHONE=+243000000000` et `REVIEW_OTP=<6 chiffres>`, puis `docker compose up -d api`.
+Ce numéro reçoit toujours ce code (aucun SMS envoyé). Indiquer numéro + code dans les « Notes pour la
+review » (Apple) et « Accès à l'application » (Google). **Vider ces variables après validation.**
 
-Les builds Android/iOS peuvent être produits en local ou CI artifact ; **la soumission Play/App Store reste manuelle**.
+## Points de rejet fréquents à vérifier
+- Paiements : les loyers / ventes immobilières via Mobile Money sont des **biens physiques** → autorisés
+  hors achat intégré. Mais les **abonnements Agence Pro / mise en avant d'annonces** sont des services
+  numériques : sur iOS ils devraient passer par l'**achat intégré Apple** (guideline 3.1.1) ou ne pas être
+  vendables dans l'app iOS (gestion uniquement sur le web).
+- Contenu généré par les utilisateurs (annonces, messages, avis) : il faut signaler + bloquer un utilisateur
+  et une modération réactive (guideline 1.2) — signalement et modération admin existent ; ajouter
+  « Bloquer cet utilisateur » dans la messagerie.
+- L'app doit être utilisable sans plantage hors connexion (cache présent).

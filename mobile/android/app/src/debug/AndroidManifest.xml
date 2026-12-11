@@ -4,4 +4,8 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- HTTP clair autorisé uniquement en debug (API locale 10.0.2.2:4000). Release = HTTPS seul. -->
+    <application xmlns:tools="http://schemas.android.com/tools"
+        android:usesCleartextTraffic="true"
+        tools:replace="android:usesCleartextTraffic"/>
 </manifest>

@@ -15,6 +15,9 @@ const navItems = [
   { href: "/admin/publicites", key: "advertisements", emoji: "📢" },
   { href: "/admin/contrats", key: "contracts", emoji: "📝" },
   { href: "/admin/abonnements", key: "subscriptions", emoji: "💳" },
+  { href: "/admin/transactions", key: "transactions", emoji: "💰" },
+  { href: "/admin/avis", key: "reviews", emoji: "⭐" },
+  { href: "/admin/journal", key: "auditLog", emoji: "🧾" },
 ];
 
 type Props = {

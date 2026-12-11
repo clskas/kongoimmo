@@ -189,6 +189,8 @@ export interface AdminUser {
   review_count: number;
   created_at: string;
   avatar_initials?: string;
+  suspended_at?: string | null;
+  suspension_reason?: string | null;
 }
 
 export interface AdminVerification {

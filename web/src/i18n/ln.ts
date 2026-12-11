@@ -135,6 +135,9 @@ const ln: Translations = {
     advertisements: "Elámbí",
     contracts: "Kontrá",
     subscriptions: "Abonnema",
+    transactions: "Mbongo",
+    reviews: "Makanisi",
+    auditLog: "Buku ya misala",
     administration: "Boyángeli",
     backToSite: "Kozonga na trésite",
     // Access control

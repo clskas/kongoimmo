@@ -5,7 +5,7 @@ import { Badge } from "@/components/Badge";
 import { useToast } from "@/components/Toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useI18n } from "@/i18n/context";
-import { getAdminUsers, updateAdminUser, deleteAdminUser } from "@/lib/api";
+import { getAdminUsers, updateAdminUser, deleteAdminUser, suspendAdminUser, unsuspendAdminUser } from "@/lib/api";
 import { roleLabel } from "@/lib/labels";
 import type { AdminUser } from "@/lib/types";
 
@@ -36,12 +36,28 @@ export default function AdminUsersPage() {
   const toggleRole = async (id: string, currentRole: string) => {
     if (!token) return;
     const nextRole = ROLE_CYCLE[(ROLE_CYCLE.indexOf(currentRole as typeof ROLE_CYCLE[number]) + 1) % ROLE_CYCLE.length];
-      try { await updateAdminUser(token, id, { role: nextRole }); await load(); toast("Rôle changé"); } catch { toast("Erreur", "error"); }
+      try { await updateAdminUser(token, id, { role: nextRole }); await load(); toast("Rôle changé"); } catch (e) { toast(e instanceof Error ? e.message : "Erreur", "error"); }
   };
 
   const handleDelete = async (id: string, name: string) => {
     if (!token || !confirm(`Supprimer l'utilisateur "${name || id}" ?`)) return;
     try { await deleteAdminUser(token, id); await load(); toast("Utilisateur supprimé"); } catch { toast("Erreur", "error"); }
+  };
+
+  const toggleSuspend = async (id: string, suspended: boolean) => {
+    if (!token) return;
+    try {
+      if (suspended) {
+        await unsuspendAdminUser(token, id);
+        toast("Compte réactivé");
+      } else {
+        const reason = prompt("Motif de la suspension (visible dans le journal d'audit) :");
+        if (reason === null) return;
+        await suspendAdminUser(token, id, reason);
+        toast("Compte suspendu");
+      }
+      await load();
+    } catch (e) { toast(e instanceof Error ? e.message : "Erreur", "error"); }
   };
 
   const filtered = useMemo(() => {
@@ -92,7 +108,10 @@ export default function AdminUsersPage() {
             <tbody>
               {pageData.map((u) => (
                 <tr key={u.id} className="border-t border-sand/50 hover:bg-gray-50">
-                  <td className="px-3 py-2 font-medium">{u.full_name || "—"}</td>
+                  <td className="px-3 py-2 font-medium">
+                    {u.full_name || "—"}
+                    {u.suspended_at && <span className="ml-1"><Badge variant="danger">Suspendu</Badge></span>}
+                  </td>
                   <td className="px-3 py-2 text-gray-500">{u.phone}</td>
                   <td className="px-3 py-2"><Badge variant={ROLE_VARIANTS[u.role]}>{roleLabel(u.role)}</Badge></td>
                   <td className="px-3 py-2">{u.trust_level}/3</td>
@@ -102,6 +121,10 @@ export default function AdminUsersPage() {
                     <button onClick={() => toggleRole(u.id, u.role)}
                       className="rounded bg-cream px-2 py-1 text-[9px] text-gold hover:bg-gold hover:text-white transition-colors">
                       {t.admin.actions.changeRole}
+                    </button>
+                    <button onClick={() => toggleSuspend(u.id, !!u.suspended_at)}
+                      className="rounded bg-amber-50 px-2 py-1 text-[9px] text-amber-700 hover:bg-amber-600 hover:text-white transition-colors ml-1">
+                      {u.suspended_at ? "Réactiver" : "Suspendre"}
                     </button>
                     <button onClick={() => handleDelete(u.id, u.full_name || "")}
                       className="rounded bg-red-50 px-2 py-1 text-[9px] text-red-600 hover:bg-red-600 hover:text-white transition-colors ml-1">

@@ -1,4 +1,5 @@
-import { Controller, Post, Body, HttpCode, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { randomInt } from 'crypto';
+import { Controller, Post, Body, HttpCode, UnauthorizedException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { signToken } from './auth.guard';
 import { SerdipayService } from '../serdipay/serdipay.service';
@@ -18,12 +19,20 @@ export class AuthController {
       throw new BadRequestException('Numéro de téléphone invalide');
     }
 
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+    // Compte de démonstration pour les relecteurs Apple / Google (pas de SMS RDC possible).
+    // Actif uniquement si REVIEW_PHONE et REVIEW_OTP (6 chiffres) sont définis : à retirer après validation.
+    const reviewPhone = process.env.REVIEW_PHONE?.replace(/[^\d+]/g, '');
+    const reviewOtp = process.env.REVIEW_OTP;
+    const isReviewAccount = !!reviewPhone && phone === reviewPhone && !!reviewOtp && /^\d{6}$/.test(reviewOtp);
+
+    const code = isReviewAccount ? reviewOtp! : randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
     await this.db.query(
       'INSERT INTO otp_codes (phone, code, expires_at) VALUES ($1, $2, $3)',
       [phone, code, expiresAt],
     );
+
+    if (isReviewAccount) return { message: 'Code OTP envoyé' };
 
     const delivery = await this.serdipay.sendOtp(phone, code);
     // Prod : mock OFF sauf OTP_MOCK=true explicite. Dev : mock ON sauf OTP_MOCK=false.
@@ -57,9 +66,13 @@ export class AuthController {
     await this.db.query('UPDATE otp_codes SET used = true WHERE id = $1', [otpResult.rows[0].id]);
 
     let userResult = await this.db.query(
-      'SELECT id, phone, role FROM users WHERE phone = $1',
+      `SELECT id, phone, role, to_jsonb(users) ->> 'suspended_at' AS suspended_at
+       FROM users WHERE phone = $1`,
       [phone],
     );
+    if (userResult.rows[0]?.suspended_at) {
+      throw new ForbiddenException('Compte suspendu — contactez le support KongoImmo');
+    }
     if (userResult.rows.length === 0) {
       userResult = await this.db.query(
         `INSERT INTO users (phone, role) VALUES ($1, 'seeker') RETURNING id, phone, role`,

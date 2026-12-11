@@ -60,9 +60,12 @@ docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
 API_HEALTH="${API_HEALTH_URL:-http://127.0.0.1:${API_PORT:-4000}/health}"
 WEB_HEALTH="${WEB_HEALTH_URL:-http://127.0.0.1:${WEB_PORT:-3000}/}"
 
-echo "[deploy] Health checks: API=$API_HEALTH WEB=$WEB_HEALTH"
+# CHECK_WEB=false quand seul le backend est hébergé ici (ex. Hetzner, web ailleurs)
+CHECK_WEB="${CHECK_WEB:-true}"
+
+echo "[deploy] Health checks: API=$API_HEALTH WEB=$WEB_HEALTH (check web: $CHECK_WEB)"
 for i in $(seq 1 30); do
-  if curl -sf "$API_HEALTH" >/dev/null && curl -sf "$WEB_HEALTH" >/dev/null; then
+  if curl -sf "$API_HEALTH" >/dev/null && { [[ "$CHECK_WEB" != "true" ]] || curl -sf "$WEB_HEALTH" >/dev/null; }; then
     echo "[deploy] OK — deployment healthy"
     docker compose -f "$COMPOSE_FILE" ps
     exit 0
@@ -72,5 +75,5 @@ done
 
 echo "[deploy] FAILED — health checks timed out"
 docker compose -f "$COMPOSE_FILE" ps
-docker compose -f "$COMPOSE_FILE" logs --tail=50 api web || true
+docker compose -f "$COMPOSE_FILE" logs --tail=50 api || true
 exit 1

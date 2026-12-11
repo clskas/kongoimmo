@@ -22,10 +22,13 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist ./dist
 COPY migrations ./migrations
 COPY scripts ./scripts
+# scripts/migrate.ts importe ../src/database/pool-config (exécuté via tsx, désormais en dépendance prod)
+COPY src/database/pool-config.ts ./src/database/pool-config.ts
 # OpenAPI served by Nest at /api/docs (path relative to dist/)
 COPY docs ./docs
 
-RUN mkdir -p /app/backups && chown -R kongoimmo:nodejs /app
+# uploads + backups : à monter en volumes persistants (sinon perdus à chaque redéploiement)
+RUN mkdir -p /app/backups /app/uploads && chown -R kongoimmo:nodejs /app
 
 USER kongoimmo
 EXPOSE 4000

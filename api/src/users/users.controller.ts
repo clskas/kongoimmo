@@ -1,4 +1,8 @@
-import { Controller, Get, Put, Body, Req, UseGuards } from '@nestjs/common';
+import {
+  Controller, Get, Put, Delete, Body, Req, UseGuards, HttpCode,
+  NotFoundException, InternalServerErrorException,
+} from '@nestjs/common';
+import { anonymizeUser } from './account-deletion';
 import { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { DatabaseService } from '../database/database.service';
@@ -29,5 +33,27 @@ export class UsersController {
       [fullName, avatarInitials, (req as any).user.id]
     );
     return result.rows[0];
+  }
+
+  /** Suppression de compte depuis l'app (obligatoire Google Play + App Store). */
+  @Delete('me')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  async deleteMe(@Req() req: Request) {
+    const userId = (req as any).user.id as string;
+    const client = await this.db.getClient();
+    try {
+      await client.query('BEGIN');
+      const ok = await anonymizeUser(client, userId);
+      if (!ok) throw new NotFoundException('Utilisateur introuvable');
+      await client.query('COMMIT');
+      return { message: 'Compte supprimé' };
+    } catch (e) {
+      try { await client.query('ROLLBACK'); } catch { /* ignore */ }
+      if (e instanceof NotFoundException) throw e;
+      throw new InternalServerErrorException('Erreur lors de la suppression du compte');
+    } finally {
+      client.release();
+    }
   }
 }

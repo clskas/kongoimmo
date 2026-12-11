@@ -5,7 +5,7 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/Button";
 import { Badge } from "@/components/Badge";
 import { useAuth } from "@/contexts/AuthContext";
-import { getUserProfile, updateUserProfile } from "@/lib/api";
+import { deleteMyAccount, getUserProfile, updateUserProfile } from "@/lib/api";
 import { roleLabel } from "@/lib/labels";
 import type { AdminUser } from "@/lib/types";
 
@@ -36,6 +36,22 @@ export default function ProfilPage() {
       setSaved(true);
     } catch { alert("Erreur"); }
     setSaving(false);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!token) return;
+    const confirmation = prompt(
+      "Suppression définitive du compte : vos données personnelles seront effacées et vos annonces archivées. " +
+      "Tapez SUPPRIMER pour confirmer."
+    );
+    if (confirmation?.trim().toUpperCase() !== "SUPPRIMER") return;
+    try {
+      await deleteMyAccount(token);
+      alert("Votre compte a été supprimé.");
+      logout();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Erreur lors de la suppression");
+    }
   };
 
   if (!isAuthenticated) {
@@ -81,6 +97,13 @@ export default function ProfilPage() {
           )}
 
           <Button variant="secondary" onClick={logout}>Déconnexion</Button>
+
+          <div className="border-t border-sand pt-4 space-y-2">
+            <Link href="/confidentialite" className="block text-[10px] text-gray-500 underline">Politique de confidentialité</Link>
+            <button onClick={handleDeleteAccount} className="text-xs font-semibold text-red-600 hover:underline">
+              Supprimer mon compte
+            </button>
+          </div>
         </div>
       )}
     </AppShell>

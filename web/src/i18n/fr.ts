@@ -136,6 +136,9 @@ const fr = {
     advertisements: "Publicités",
     contracts: "Contrats",
     subscriptions: "Abonnements",
+    transactions: "Transactions",
+    reviews: "Avis",
+    auditLog: "Journal d'audit",
     administration: "Administration",
     backToSite: "Retour au site",
     // Access control

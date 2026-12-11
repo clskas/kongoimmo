@@ -10,8 +10,16 @@ export class RateLimitMiddleware implements NestMiddleware {
   private readonly max = parseInt(process.env.RATE_LIMIT_MAX || '120', 10);
   private readonly otpMax = parseInt(process.env.RATE_LIMIT_OTP_MAX || '10', 10);
 
+  private prune() {
+    const now = Date.now();
+    for (const [k, b] of this.buckets) if (b.resetAt <= now) this.buckets.delete(k);
+  }
+
   use(req: Request, res: Response, next: NextFunction) {
-    const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || 'unknown';
+    // req.ip tient compte de « trust proxy » (main.ts) : seul un proxy de confiance (Caddy, IIS)
+    // peut fixer l'IP via X-Forwarded-For — un client ne peut plus contourner la limite en forgeant l'en-tête.
+    const ip = req.ip || 'unknown';
+    if (this.buckets.size > 50_000) this.prune();
     const isOtp = req.path.startsWith('/auth/otp');
     const limit = isOtp ? this.otpMax : this.max;
     const key = `${ip}:${isOtp ? 'otp' : 'global'}`;
