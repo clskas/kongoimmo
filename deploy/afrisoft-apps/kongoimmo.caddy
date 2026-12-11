@@ -1,0 +1,13 @@
+# KongoImmo — à copier dans /opt/apps/infra/caddy/sites/ (importé par le Caddyfile commun).
+kongoimmo-api.afri-soft.com {
+	encode gzip
+	request_body {
+		max_size 60MB
+	}
+	reverse_proxy kongoimmo-api-1:4000
+}
+
+kongoimmo.afri-soft.com {
+	encode gzip
+	reverse_proxy kongoimmo-web-1:3000
+}

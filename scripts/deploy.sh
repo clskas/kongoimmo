@@ -81,13 +81,16 @@ start_version() {
 echo "[deploy] Mode=$MODE image=${IMAGE_PREFIX}/kongoimmo-*:${KONGOIMMO_IMAGE_TAG} (actuelle: ${CURRENT_TAG:-aucune})"
 dc pull
 
-echo "[deploy] PostgreSQL…"
-dc up -d postgres
-for i in $(seq 1 30); do
-  dc exec -T postgres pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB:-kongoimmo}" >/dev/null 2>&1 && break
-  [[ "$i" -eq 30 ]] && { echo "[deploy] PostgreSQL indisponible"; exit 1; }
-  sleep 2
-done
+# PostgreSQL intégré au compose (serveur dédié) ; sur un serveur partagé la base est externe.
+if grep -qx postgres <<< "$(dc config --services)"; then
+  echo "[deploy] PostgreSQL…"
+  dc up -d postgres
+  for i in $(seq 1 30); do
+    dc exec -T postgres pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB:-kongoimmo}" >/dev/null 2>&1 && break
+    [[ "$i" -eq 30 ]] && { echo "[deploy] PostgreSQL indisponible"; exit 1; }
+    sleep 2
+  done
+fi
 
 if [[ "$MODE" == "deploy" ]]; then
   echo "[deploy] Sauvegarde de la base (avant migration)…"
@@ -109,7 +112,13 @@ if healthy; then
   echo "$(date -Iseconds) $MODE $KONGOIMMO_IMAGE_TAG OK" >> "$STATE_DIR/history.log"
   echo "[deploy] OK — ${KONGOIMMO_IMAGE_TAG} en ligne"
   dc ps
-  docker image prune -af --filter "until=168h" >/dev/null 2>&1 || true
+  # Nettoyage limité aux images KongoImmo (serveur éventuellement partagé avec d'autres apps) :
+  # on garde la version en ligne et la précédente (retour arrière).
+  keep_prev="$(cat "$PREVIOUS_FILE" 2>/dev/null || true)"
+  docker image ls --format '{{.Repository}}:{{.Tag}}' \
+    | grep -E "^${IMAGE_PREFIX}/kongoimmo-(api|web):" \
+    | grep -vE ":(${KONGOIMMO_IMAGE_TAG}${keep_prev:+|$keep_prev})\$" \
+    | xargs -r docker rmi >/dev/null 2>&1 || true
   exit 0
 fi
 

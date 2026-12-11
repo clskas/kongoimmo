@@ -1,0 +1,50 @@
+# KongoImmo sur le serveur partagé afrisoft-apps-1 (avec SafeAlert, Reserva, CongoWash).
+# Lancé par scripts/deploy.sh avec COMPOSE_FILE=deploy/afrisoft-apps/compose.yml depuis /opt/apps/kongoimmo.
+#
+#  Internet ─443─► infra-caddy-1 (Caddy commun, /opt/apps/infra/caddy/sites/kongoimmo.caddy)
+#                    ├─► kongoimmo-api-1:4000  (kongoimmo-api.afri-soft.com : REST + Socket.IO)
+#                    └─► kongoimmo-web-1:3000  (kongoimmo.afri-soft.com)
+#  PostgreSQL/PostGIS : base « kongoimmo » du conteneur commun infra-postgres-1 (réseau « apps »),
+#  sauvegardée chaque nuit avec les autres bases (/opt/apps/backup/pg-backup.sh).
+name: kongoimmo
+
+services:
+  api:
+    image: ${IMAGE_PREFIX}/kongoimmo-api:${KONGOIMMO_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: [../../.env]          # /opt/apps/kongoimmo/.env (DATABASE_URL, JWT_SECRET, SMTP…)
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      BACKUPS_DIR: /app/backups
+      TRUST_PROXY: "loopback, linklocal, uniquelocal"
+    volumes:
+      - uploads:/app/uploads        # photos / vidéos des annonces
+      - backups:/app/backups        # dumps avant chaque migration
+    ports:
+      - "127.0.0.1:${API_PORT:-4100}:4000"   # health check local de deploy.sh uniquement
+    mem_limit: 512m
+    logging: &logging
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    networks: [apps]
+
+  web:
+    image: ${IMAGE_PREFIX}/kongoimmo-web:${KONGOIMMO_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3100}:3000"
+    mem_limit: 384m
+    logging: *logging
+    networks: [apps]
+
+volumes:
+  uploads: {}
+  backups: {}
+
+networks:
+  apps:
+    external: true

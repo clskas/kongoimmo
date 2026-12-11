@@ -13,6 +13,10 @@ Sauvegarde quotidienne ──rsync──► Hetzner Storage Box
 Fichiers : [`deploy/hetzner/`](../deploy/hetzner/) — `docker-compose.yml`, `Caddyfile`,
 `provision.sh`, `backup-offsite.sh`, `kongoimmo-backup.cron`, `.env.example`.
 
+> **Production actuelle :** KongoImmo tourne sur le serveur partagé `afrisoft-apps-1` avec les autres apps
+> Afrisoft — voir [deploy/afrisoft-apps/README.md](../deploy/afrisoft-apps/README.md). Ce guide reste valable pour un
+> serveur dédié.
+
 ## 1. Commander les ressources (console.hetzner.cloud)
 
 | Ressource | Choix conseillé | Prix indicatif |
