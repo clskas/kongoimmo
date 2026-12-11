@@ -8,3 +8,8 @@ GHSA-2xp9-vwfh-vxw4 exp:2027-02-28
 GHSA-2464-fhr4-w9xw exp:2027-02-28
 GHSA-p293-qw3h-jr36 exp:2027-02-28
 CVE-2026-75604 exp:2027-02-28
+
+# cross-spawn 7.0.6 embarqué dans npm (image node:22.24.0-alpine3.25), pas dans nos dépendances.
+# Faille d'injection de commande propre à Windows ; l'image tourne sous Linux. npm reste nécessaire
+# dans l'image API (scripts db:backup / db:migrate). Retirer dès qu'une image node l'embarque corrigé.
+CVE-2026-137199 exp:2027-03-31
