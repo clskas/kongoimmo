@@ -12,13 +12,13 @@ dependencies:
   google_fonts: ^6.2.1
   http: ^1.2.2
   provider: ^6.1.5+1
-  shared_preferences: ^2.3.3
+  shared_preferences: ^2.5.6
   socket_io_client: ^3.1.6
-  url_launcher: ^6.3.1
-  image_picker: ^1.0.4
-  crypto: ^3.0.6
+  url_launcher: ^6.3.3
+  image_picker: ^1.2.4
+  crypto: ^3.0.8
   connectivity_plus: ^6.1.0
-  video_player: ^2.9.2
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
