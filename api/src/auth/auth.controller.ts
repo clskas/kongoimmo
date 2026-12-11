@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { AuthGuard, signToken } from './auth.guard';
-import { SerdipayService } from '../serdipay/serdipay.service';
+import { SmsService } from '../sms/sms.service';
 import { MailService } from '../mail/mail.service';
 
 type Target = { kind: 'phone'; value: string } | { kind: 'email'; value: string };
@@ -39,7 +39,7 @@ function publicUser(u: Record<string, any>) {
 export class AuthController {
   constructor(
     private db: DatabaseService,
-    private serdipay: SerdipayService,
+    private sms: SmsService,
     private mail: MailService,
   ) {}
 
@@ -220,7 +220,7 @@ export class AuthController {
   private async deliver(target: Target, code: string, purpose: Purpose) {
     const delivery =
       target.kind === 'phone'
-        ? await this.serdipay.sendOtp(target.value, code)
+        ? await this.sms.sendOtp(target.value, code)
         : await this.mail.sendOtp(target.value, code, purpose);
     const isProd = process.env.NODE_ENV === 'production';
     // Prod : le code n'est JAMAIS renvoyé dans la réponse sauf OTP_MOCK=true explicite

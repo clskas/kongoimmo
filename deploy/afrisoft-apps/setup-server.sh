@@ -52,14 +52,20 @@ SERDIPAY_BASE_URL=
 SERDIPAY_CLIENT_ID=
 SERDIPAY_CLIENT_SECRET=
 SERDIPAY_WEBHOOK_SECRET=
-SERDIPAY_SMS_PATH=
 
-# E-mails (codes de connexion par e-mail) — fournisseur SMTP (Brevo, Mailjet, SES…)
-SMTP_HOST=
+# SMS (codes de connexion) — hub AfriSoft, comme SafeAlert / Reserva / CongoWash.
+# Identifiants fournis par AfriSoft (app_id enregistré dans le hub). Sans eux : SMS journalisés (dev) ; 503 en production.
+AFRISOFT_SMS_HUB_URL=https://sms.afri-soft.com
+AFRISOFT_HUB_APP_ID=
+AFRISOFT_HUB_API_KEY=
+
+# E-mails (codes de connexion par e-mail) — compte noreply@afri-soft.com, comme Reserva.
+# Sans SMTP_PASS en production, la connexion par e-mail renvoie 503.
+SMTP_HOST=mail.afri-soft.com
 SMTP_PORT=587
-SMTP_USER=
+SMTP_USER=noreply@afri-soft.com
 SMTP_PASS=
-MAIL_FROM=KongoImmo <no-reply@afri-soft.com>
+MAIL_FROM='KongoImmo <noreply@afri-soft.com>'
 
 # Compte de démonstration pour la review Apple / Google (6 chiffres), à vider après validation
 REVIEW_PHONE=

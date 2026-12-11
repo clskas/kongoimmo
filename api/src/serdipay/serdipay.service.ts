@@ -43,36 +43,6 @@ export class SerdipayService {
     return isProduction() ? '' : 'serdipay-dev-secret';
   }
 
-  async sendOtp(phone: string, code: string): Promise<{ sent: boolean; mock: boolean }> {
-    if (this.isMock() || !process.env.SERDIPAY_SMS_PATH) {
-      this.logger.log(`[OTP MOCK] ${phone} → ${code}`);
-      return { sent: true, mock: true };
-    }
-
-    const base = process.env.SERDIPAY_BASE_URL;
-    const path = process.env.SERDIPAY_SMS_PATH || '/sms/send';
-    try {
-      const res = await fetch(`${base}${path}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${await this.getAccessToken()}`,
-        },
-        body: JSON.stringify({ phone, message: `KongoImmo code: ${code}` }),
-      });
-      if (!res.ok) {
-        this.logger.warn(`SerdiPay SMS failed (${res.status}), falling back to mock log`);
-        this.logger.log(`[OTP FALLBACK] ${phone} → ${code}`);
-        return { sent: true, mock: true };
-      }
-      return { sent: true, mock: false };
-    } catch (e) {
-      this.logger.warn(`SerdiPay SMS error: ${(e as Error).message}`);
-      this.logger.log(`[OTP FALLBACK] ${phone} → ${code}`);
-      return { sent: true, mock: true };
-    }
-  }
-
   async initiatePayment(input: SerdipayInitiateInput): Promise<SerdipayInitiateResult> {
     const paymentId = `sp_${randomUUID().replace(/-/g, '').slice(0, 24)}`;
 
