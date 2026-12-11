@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/Button";
 import { Badge } from "@/components/Badge";
+import { LoginMethods } from "@/components/LoginMethods";
 import { useAuth } from "@/contexts/AuthContext";
 import { deleteMyAccount, getUserProfile, updateUserProfile } from "@/lib/api";
 import { roleLabel } from "@/lib/labels";
@@ -69,11 +70,11 @@ export default function ProfilPage() {
         <div className="space-y-4">
           <div className="flex items-center gap-3">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-cream text-lg font-bold text-gold">
-              {avatarInitials || user?.phone?.slice(-2) || "?"}
+              {avatarInitials || user?.phone?.slice(-2) || user?.email?.slice(0, 2).toUpperCase() || "?"}
             </div>
             <div>
               <div className="text-sm font-semibold">{profile?.full_name || "Sans nom"}</div>
-              <div className="text-[10px] text-gray-500">{profile?.phone}</div>
+              <div className="text-[10px] text-gray-500">{profile?.phone || profile?.email}</div>
               <Badge variant={profile?.role === "admin" ? "danger" : profile?.role === "agency" ? "info" : "neutral"}>{roleLabel(profile?.role)}</Badge>
             </div>
           </div>
@@ -89,6 +90,12 @@ export default function ProfilPage() {
 
             <Button onClick={handleSave} disabled={saving}>{saving ? "..." : saved ? "✓ Enregistré" : "Enregistrer"}</Button>
           </div>
+
+          <LoginMethods
+            phone={profile?.phone}
+            email={profile?.email}
+            onLinked={(u) => setProfile((p) => (p ? { ...p, phone: u.phone, email: u.email } : p))}
+          />
 
           {profile?.role === "admin" && (
             <Link href="/admin">

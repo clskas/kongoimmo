@@ -62,7 +62,7 @@ export function AdminShell({ title, children }: Props) {
       </nav>
       <div className="border-t border-white/10 px-4 py-3 space-y-1">
         {user && (
-          <div className="text-[10px] text-white/80 truncate">{user.phone}</div>
+          <div className="text-[10px] text-white/80 truncate">{user.phone || user.email}</div>
         )}
         <Link href="/" className="flex items-center gap-2 text-[10px] text-white/60 hover:text-white">
           <span>←</span>

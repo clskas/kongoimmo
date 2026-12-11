@@ -15,6 +15,23 @@ export async function anonymizeUser(client: PoolClient, userId: string): Promise
   if (user.rows.length === 0) return false;
 
   await client.query('DELETE FROM otp_codes WHERE phone = $1', [user.rows[0].phone]);
+  // Connexion par e-mail (migration 012) : codes et adresse effacés si la colonne existe.
+  await client.query('SAVEPOINT anon_email');
+  try {
+    await client.query(
+      `DELETE FROM otp_codes WHERE user_id = $1
+         OR lower(email) = (SELECT lower(email) FROM users WHERE id = $1)`,
+      [userId],
+    );
+    // deleted_at posé ici aussi : un compte e-mail seul n'a pas de téléphone (contrainte phone OU email).
+    await client.query(
+      'UPDATE users SET email = NULL, email_verified_at = NULL, deleted_at = NOW() WHERE id = $1',
+      [userId],
+    );
+    await client.query('RELEASE SAVEPOINT anon_email');
+  } catch {
+    await client.query('ROLLBACK TO SAVEPOINT anon_email');
+  }
   await client.query(
     `UPDATE properties SET status = 'archived', updated_at = NOW()
      WHERE owner_id = $1 AND status IN ('draft', 'active')`,

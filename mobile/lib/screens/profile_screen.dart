@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import 'login/login_screen.dart';
 
 import '../widgets/api_error_view.dart';
+import '../widgets/login_methods_card.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -190,7 +191,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final initials = (_profile?['avatar_initials'] as String?) ??
         (_profile?['full_name'] as String?)?.substring(0, 1).toUpperCase() ?? '?';
     final name = (_profile?['full_name'] as String?) ?? 'Sans nom';
-    final phone = (_profile?['phone'] as String?) ?? '';
+    final phone = (_profile?['phone'] as String?) ?? (_profile?['email'] as String?) ?? '';
     final role = (_profile?['role'] as String?) ?? 'seeker';
     final trustLevel = (_profile?['trust_level'] as String?) ?? '0';
     final rating = double.tryParse((_profile?['rating'] as String?) ?? '0') ?? 0;
@@ -249,6 +250,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               child: Text(_saving ? 'Enregistrement...' : 'Enregistrer'),
             ),
+          ),
+          const SizedBox(height: 20),
+          LoginMethodsCard(
+            phone: _profile?['phone'] as String?,
+            email: _profile?['email'] as String?,
+            onLinked: _load,
           ),
           const SizedBox(height: 24),
           const Divider(),

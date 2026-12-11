@@ -12,6 +12,7 @@ export async function loginViaOtpUi(
   });
   await page.goto(`/login?redirect=${redirect}`);
   await page.getByPlaceholder('+243900000001').fill(phone);
+  await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: /Recevoir le code OTP/i }).click();
 
   const hint = page.locator('.rounded-lg.bg-cream');

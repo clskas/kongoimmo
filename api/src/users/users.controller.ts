@@ -15,7 +15,7 @@ export class UsersController {
   @UseGuards(AuthGuard)
   async getMe(@Req() req: Request) {
     const result = await this.db.query(
-      `SELECT id, phone, full_name, role, trust_level, avatar_initials, rating, review_count, created_at
+      `SELECT id, phone, email, full_name, role, trust_level, avatar_initials, rating, review_count, created_at
        FROM users WHERE id = $1`,
       [(req as any).user.id]
     );
@@ -29,7 +29,7 @@ export class UsersController {
     const { fullName, avatarInitials } = body;
     const result = await this.db.query(
       `UPDATE users SET full_name = COALESCE($1, full_name), avatar_initials = COALESCE($2, avatar_initials), updated_at = NOW()
-       WHERE id = $3 RETURNING id, phone, full_name, role, trust_level, avatar_initials`,
+       WHERE id = $3 RETURNING id, phone, email, full_name, role, trust_level, avatar_initials`,
       [fullName, avatarInitials, (req as any).user.id]
     );
     return result.rows[0];

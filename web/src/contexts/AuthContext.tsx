@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { logoutSession, requestOtp, USE_HTTPONLY, verifyOtp } from "@/lib/api";
+import { logoutSession, requestOtp, USE_HTTPONLY, verifyOtp, type LoginTarget, type SessionUser } from "@/lib/api";
 
 const TOKEN_KEY = "kongoimmo_token";
 const USER_KEY = "kongoimmo_user";
@@ -39,18 +39,16 @@ function writeStoredToken(token: string | null) {
   }
 }
 
-export interface AuthUser {
-  id: string;
-  phone: string;
-  role: string;
-}
+export type AuthUser = SessionUser;
 
 interface AuthContextValue {
   token: string | null;
   user: AuthUser | null;
   loading: boolean;
-  login: (phone: string, code: string) => Promise<AuthUser>;
-  requestOtpCode: (phone: string) => Promise<string | undefined>;
+  login: (target: LoginTarget, code: string) => Promise<AuthUser>;
+  requestOtpCode: (target: LoginTarget) => Promise<string | undefined>;
+  /** Remplace jeton + utilisateur (ex. après liaison d'un téléphone / e-mail). */
+  updateSession: (token: string, user: AuthUser) => void;
   logout: () => void;
   logoutAndClearPin: () => void;
   isAuthenticated: boolean;
@@ -90,13 +88,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
 
-  const requestOtpCode = useCallback(async (phone: string) => {
-    const res = await requestOtp(phone);
+  const requestOtpCode = useCallback(async (target: LoginTarget) => {
+    const res = await requestOtp(target);
     return res.mock;
   }, []);
 
-  const login = useCallback(async (phone: string, code: string) => {
-    const res = await verifyOtp(phone, code);
+  const updateSession = useCallback((newToken: string, newUser: AuthUser) => {
+    writeStoredToken(newToken);
+    localStorage.setItem(USER_KEY, JSON.stringify(newUser));
+    setToken(newToken);
+    setUser(newUser);
+  }, []);
+
+  const login = useCallback(async (target: LoginTarget, code: string) => {
+    const res = await verifyOtp(target, code);
     writeStoredToken(res.token);
     localStorage.setItem(USER_KEY, JSON.stringify(res.user));
     setToken(res.token);
@@ -160,6 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login,
       requestOtpCode,
+      updateSession,
       logout,
       logoutAndClearPin,
       isAuthenticated: !!token,
@@ -175,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login,
       requestOtpCode,
+      updateSession,
       logout,
       logoutAndClearPin,
       needsPinSetup,

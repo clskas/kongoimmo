@@ -72,6 +72,9 @@ export class EscrowController {
 
     // Step 2 → paid: initiate SerdiPay Mobile Money
     if (step === 2) {
+      if (!user.phone) {
+        throw new BadRequestException('Liez un numéro de téléphone à votre compte (Profil) pour payer par Mobile Money');
+      }
       const payment = await this.serdipay.initiatePayment({
         amountUsd: Number(tx.amount_usd),
         phone: user.phone,
