@@ -51,9 +51,16 @@ flowchart LR
 
 ### 1. Protection de branche `main` (et `develop`)
 Settings → Branches → Add rule (ou Rulesets) :
-- Require a pull request before merging
-- Require status checks to pass → **CI OK** (et **CodeQL**)
+- Require a pull request before merging (0 approbation si vous travaillez seul : on ne peut pas approuver sa propre PR)
+- Require status checks to pass → **CI OK** uniquement, source « GitHub Actions »
 - Require branches to be up to date
+- Do not allow bypassing (s'applique aussi aux administrateurs) ; force-push et suppression interdits
+
+> **Ne pas exiger CodeQL** : `security.yml` ne s'exécute sur une PR que si `api/` ou `web/` changent.
+> Un check obligatoire qui ne démarre pas reste « en attente » et bloque la PR indéfiniment
+> (PR de doc, mobile, workflows…). Les résultats CodeQL restent visibles dans l'onglet Security.
+
+État sur `clskas/kongoimmo` : protection active sur `main` depuis le 11/12/2026 avec ces réglages.
 
 ### 2. Environnements
 Settings → Environments :
