@@ -71,12 +71,12 @@ export class AdminController {
       const { limit: l, offset: o } = pageParams(limit, offset);
       const search = q?.trim() ? `%${q.trim().slice(0, 100)}%` : null;
       const result = await this.db.query(
-        `SELECT id, phone, full_name, role, trust_level, rating, review_count, created_at,
+        `SELECT id, phone, email, full_name, role, trust_level, rating, review_count, created_at,
                 to_jsonb(users) ->> 'suspended_at' AS suspended_at,
                 to_jsonb(users) ->> 'suspension_reason' AS suspension_reason
          FROM users
          WHERE (to_jsonb(users) ->> 'deleted_at') IS NULL
-           AND ($1::text IS NULL OR phone ILIKE $1 OR full_name ILIKE $1)
+           AND ($1::text IS NULL OR phone ILIKE $1 OR full_name ILIKE $1 OR email ILIKE $1)
          ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
         [search, l, o],
       );

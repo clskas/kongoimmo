@@ -341,6 +341,52 @@ paths:
               example:
                 error: Code OTP invalide ou expiré
 
+  # Connexion par e-mail : mêmes routes /auth/otp/request et /auth/otp/verify avec { "email": "…" }
+  # à la place de { "phone": "…" }. Un code est invalidé après 5 essais erronés ; un nouveau code annule le précédent.
+
+  /auth/link/request:
+    post:
+      tags: [Authentification]
+      summary: Lier un téléphone ou un e-mail — envoi du code
+      description: |
+        Compte connecté requis. Envoie un code (SMS ou e-mail) à l'identifiant à lier.
+        Réponse `alreadyLinked: true` s'il est déjà lié à ce compte ; 409 s'il appartient à un autre compte.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              telephone: { value: { phone: "+243900000099" } }
+              email: { value: { email: "nom@exemple.com" } }
+      responses:
+        "200": { description: Code envoyé (ou déjà lié) }
+        "401": { description: Non authentifié }
+        "409": { description: Identifiant déjà utilisé par un autre compte }
+
+  /auth/link/verify:
+    post:
+      tags: [Authentification]
+      summary: Lier un téléphone ou un e-mail — confirmation
+      description: Vérifie le code et lie l'identifiant au compte connecté. Retourne un nouveau jeton et l'utilisateur à jour.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { email: "nom@exemple.com", code: "482917" }
+      responses:
+        "200":
+          description: Identifiant lié
+          content:
+            application/json:
+              example:
+                message: Adresse e-mail liée
+                token: "<nouveau jeton JWT>"
+                user: { id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890", phone: "+243900000099", email: "nom@exemple.com", role: seeker }
+        "401": { description: Code invalide, expiré ou demandé par un autre compte }
+        "409": { description: Identifiant déjà utilisé par un autre compte }
+
   /properties:
     get:
       tags: [Biens]

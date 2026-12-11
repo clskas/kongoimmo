@@ -126,31 +126,68 @@ export function removeFavorite(token: string, propertyId: string): Promise<void>
   });
 }
 
-export function requestOtp(phone: string): Promise<{ message: string; mock?: string }> {
+/** Identifiant de connexion : numéro de téléphone (SMS) ou adresse e-mail. */
+export type LoginTarget = { phone: string } | { email: string };
+
+export interface SessionUser {
+  id: string;
+  phone: string | null;
+  email: string | null;
+  role: string;
+}
+
+type OtpRequestResult = { message: string; channel?: "phone" | "email"; mock?: string; alreadyLinked?: boolean };
+
+export function requestOtp(target: LoginTarget): Promise<OtpRequestResult> {
   return fetchJson("/auth/otp/request", {
     method: "POST",
-    body: JSON.stringify({ phone }),
+    body: JSON.stringify(target),
   });
 }
 
 export function verifyOtp(
-  phone: string,
+  target: LoginTarget,
   code: string
-): Promise<{ token: string; user: { id: string; phone: string; role: string } }> {
+): Promise<{ token: string; user: SessionUser }> {
   if (USE_HTTPONLY) {
     return fetch("/api/auth/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone, code }),
+      body: JSON.stringify({ ...target, code }),
       credentials: "include",
     }).then(async (res) => {
-      if (!res.ok) throw new Error("Auth failed");
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.message || "Code invalide ou expiré");
+      }
       return res.json();
     });
   }
   return fetchJson("/auth/otp/verify", {
     method: "POST",
-    body: JSON.stringify({ phone, code }),
+    body: JSON.stringify({ ...target, code }),
+  });
+}
+
+/** Envoie un code au téléphone / à l'e-mail à lier au compte connecté. */
+export function requestLink(token: string, target: LoginTarget): Promise<OtpRequestResult> {
+  return fetchJson("/auth/link/request", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(target),
+  });
+}
+
+/** Valide le code et lie l'identifiant ; renvoie un nouveau jeton. */
+export function verifyLink(
+  token: string,
+  target: LoginTarget,
+  code: string
+): Promise<{ message: string; token: string; user: SessionUser }> {
+  return fetchJson("/auth/link/verify", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ ...target, code }),
   });
 }
 

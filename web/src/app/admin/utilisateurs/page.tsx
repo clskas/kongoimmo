@@ -64,7 +64,7 @@ export default function AdminUsersPage() {
     if (!search) return users;
     const q = search.toLowerCase();
     return users.filter((u) =>
-      (u.full_name || "").toLowerCase().includes(q) || u.phone.includes(q)
+      (u.full_name || "").toLowerCase().includes(q) || (u.phone || "").includes(q) || (u.email || "").toLowerCase().includes(q)
     );
   }, [users, search]);
 
@@ -112,7 +112,10 @@ export default function AdminUsersPage() {
                     {u.full_name || "—"}
                     {u.suspended_at && <span className="ml-1"><Badge variant="danger">Suspendu</Badge></span>}
                   </td>
-                  <td className="px-3 py-2 text-gray-500">{u.phone}</td>
+                  <td className="px-3 py-2 text-gray-500">
+                    <div>{u.phone || "—"}</div>
+                    {u.email && <div className="text-[10px] text-gray-400">{u.email}</div>}
+                  </td>
                   <td className="px-3 py-2"><Badge variant={ROLE_VARIANTS[u.role]}>{roleLabel(u.role)}</Badge></td>
                   <td className="px-3 py-2">{u.trust_level}/3</td>
                   <td className="px-3 py-2">{u.rating}⭐</td>

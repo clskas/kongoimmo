@@ -38,35 +38,43 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String?> requestOtp(String phone) async {
+  /// Cible de connexion : `{'phone': '+243…'}` (SMS) ou `{'email': 'nom@…'}`.
+  static Map<String, String> target({String? phone, String? email}) =>
+      (email != null && email.trim().isNotEmpty)
+          ? {'email': email.trim().toLowerCase()}
+          : {'phone': (phone ?? '').trim()};
+
+  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body, {bool auth = false}) async {
     final res = await http
         .post(
-          Uri.parse('${ApiConfig.baseUrl}/auth/otp/request'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'phone': phone}),
+          Uri.parse('${ApiConfig.baseUrl}$path'),
+          headers: {
+            'Content-Type': 'application/json',
+            if (auth && _token != null) 'Authorization': 'Bearer $_token',
+          },
+          body: jsonEncode(body),
         )
         .timeout(const Duration(seconds: 15));
+    Map<String, dynamic> data = {};
+    try {
+      data = jsonDecode(res.body) as Map<String, dynamic>;
+    } catch (_) {}
+    if (res.statusCode != 200) {
+      final msg = data['message'];
+      throw AuthException(msg is String ? msg : msg is List ? msg.join(', ') : 'Erreur (${res.statusCode})');
+    }
+    return data;
+  }
 
-    if (res.statusCode != 200) throw Exception('Erreur OTP');
-    final body = jsonDecode(res.body) as Map<String, dynamic>;
+  /// Envoie un code de connexion. Retourne le code en mode dev (mock), sinon null.
+  Future<String?> requestOtp(Map<String, String> target) async {
+    final body = await _post('/auth/otp/request', target);
     return body['mock'] as String?;
   }
 
-  Future<void> verifyOtp(String phone, String code) async {
-    final res = await http
-        .post(
-          Uri.parse('${ApiConfig.baseUrl}/auth/otp/verify'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'phone': phone, 'code': code}),
-        )
-        .timeout(const Duration(seconds: 15));
-
-    if (res.statusCode != 200) throw Exception('Code invalide');
-    final body = jsonDecode(res.body) as Map<String, dynamic>;
-    _token = body['token'] as String;
-    _user = body['user'] as Map<String, dynamic>?;
-    await AuthService.setToken(_token!);
-    if (_user != null) await AuthService.setUser(_user!);
+  Future<void> verifyOtp(Map<String, String> target, String code) async {
+    final body = await _post('/auth/otp/verify', {...target, 'code': code});
+    await _saveSession(body);
 
     final hasPin = await PinService.hasPin();
     if (!hasPin) {
@@ -78,6 +86,26 @@ class AuthProvider extends ChangeNotifier {
       _needsPinUnlock = false;
     }
     notifyListeners();
+  }
+
+  /// Liaison d'un téléphone / e-mail au compte connecté : étape 1 (envoi du code).
+  /// Retourne `{mock?, alreadyLinked?, message}`.
+  Future<Map<String, dynamic>> requestLink(Map<String, String> target) =>
+      _post('/auth/link/request', target, auth: true);
+
+  /// Étape 2 : vérifie le code, lie l'identifiant et met à jour la session.
+  Future<String> verifyLink(Map<String, String> target, String code) async {
+    final body = await _post('/auth/link/verify', {...target, 'code': code}, auth: true);
+    await _saveSession(body);
+    notifyListeners();
+    return (body['message'] as String?) ?? 'Lié';
+  }
+
+  Future<void> _saveSession(Map<String, dynamic> body) async {
+    _token = body['token'] as String;
+    _user = body['user'] as Map<String, dynamic>?;
+    await AuthService.setToken(_token!);
+    if (_user != null) await AuthService.setUser(_user!);
   }
 
   Future<void> markNeedsUnlock() async {
@@ -108,9 +136,16 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Déconnexion totale — prochain login = OTP SMS + PIN éventuel
+  /// Déconnexion totale — prochain login = code SMS / e-mail + PIN éventuel
   Future<void> logoutAndClearPin() async {
     await logout();
     await PinService.clear();
   }
+}
+
+class AuthException implements Exception {
+  final String message;
+  AuthException(this.message);
+  @override
+  String toString() => message;
 }

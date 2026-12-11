@@ -181,7 +181,8 @@ export interface Advertisement {
 
 export interface AdminUser {
   id: string;
-  phone: string;
+  phone: string | null;
+  email?: string | null;
   full_name?: string;
   role: string;
   trust_level: string;

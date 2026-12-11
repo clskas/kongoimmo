@@ -156,6 +156,9 @@ export class SubscriptionsController {
 
     // Paid plans go through SerdiPay
     if (price > 0) {
+      if (!user.phone) {
+        throw new BadRequestException('Liez un numéro de téléphone à votre compte (Profil) pour payer par Mobile Money');
+      }
       const payment = await this.serdipay.initiatePayment({
         amountUsd: price,
         phone: user.phone,

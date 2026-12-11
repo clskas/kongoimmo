@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 150 150">
+
+<g transform="translate(75 75) scale(0.62) translate(-75 -75)"><g id="symbol" fill="none" stroke="#E8A23A" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="27,68 75,28 123,68" stroke-width="12"/>
+<line x1="57" y1="60" x2="57" y2="122" stroke-width="13"/>
+<line x1="63" y1="92" x2="95" y2="62" stroke-width="13"/>
+<line x1="69" y1="94" x2="97" y2="122" stroke-width="13"/>
+</g></g>
+</svg>

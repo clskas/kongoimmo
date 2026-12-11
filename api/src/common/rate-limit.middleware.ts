@@ -20,7 +20,7 @@ export class RateLimitMiddleware implements NestMiddleware {
     // peut fixer l'IP via X-Forwarded-For — un client ne peut plus contourner la limite en forgeant l'en-tête.
     const ip = req.ip || 'unknown';
     if (this.buckets.size > 50_000) this.prune();
-    const isOtp = req.path.startsWith('/auth/otp');
+    const isOtp = req.path.startsWith('/auth/otp') || req.path.startsWith('/auth/link');
     const limit = isOtp ? this.otpMax : this.max;
     const key = `${ip}:${isOtp ? 'otp' : 'global'}`;
     const now = Date.now();

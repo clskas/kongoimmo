@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 
 export interface AuthUser {
   id: string;
-  phone: string;
+  phone: string | null;
   role: string;
 }
 
@@ -16,7 +16,7 @@ export function getJwtSecret(): string {
   return 'kongoimmo-dev-secret';
 }
 
-export function signToken(user: { id: string; phone: string; role: string }): string {
+export function signToken(user: { id: string; phone: string | null; role: string }): string {
   // Session longue : reste connecté jusqu'à déconnexion (réseaux RDC intermittents)
   return jwt.sign(
     { id: user.id, userId: user.id, phone: user.phone, role: user.role },

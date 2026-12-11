@@ -12,15 +12,15 @@ export { signToken, getJwtSecret, verifyToken } from './jwt';
  */
 async function refreshUser(db: DatabaseService | undefined, user: AuthUser): Promise<AuthUser> {
   if (!db) return user;
-  type Row = { role: string; deleted_at: Date | null; suspended_at: Date | null };
+  type Row = { role: string; phone: string | null; deleted_at: Date | null; suspended_at: Date | null };
   let row: Row | undefined;
   try {
-    const res = await db.query<Row>('SELECT role, deleted_at, suspended_at FROM users WHERE id = $1', [user.id]);
+    const res = await db.query<Row>('SELECT role, phone, deleted_at, suspended_at FROM users WHERE id = $1', [user.id]);
     row = res.rows[0];
   } catch (e: any) {
     // Migration 011 pas encore appliquée : on retombe sur le rôle seul.
     if (e?.code === '42703') {
-      const res = await db.query<{ role: string }>('SELECT role FROM users WHERE id = $1', [user.id]);
+      const res = await db.query<{ role: string; phone: string | null }>('SELECT role, phone FROM users WHERE id = $1', [user.id]);
       row = res.rows[0] ? { ...res.rows[0], deleted_at: null, suspended_at: null } : undefined;
     } else {
       throw e;
@@ -28,7 +28,8 @@ async function refreshUser(db: DatabaseService | undefined, user: AuthUser): Pro
   }
   if (!row || row.deleted_at) throw new UnauthorizedException('Compte introuvable ou supprimé');
   if (row.suspended_at) throw new ForbiddenException('Compte suspendu — contactez le support KongoImmo');
-  return { ...user, role: row.role };
+  // Rôle et téléphone toujours à jour (changement de rôle, numéro lié depuis un autre appareil)
+  return { ...user, role: row.role, phone: row.phone };
 }
 
 @Injectable()
