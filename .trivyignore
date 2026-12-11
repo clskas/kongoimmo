@@ -1,0 +1,10 @@
+# Vulnérabilités acceptées temporairement. Chaque entrée DOIT avoir une date d'expiration (exp:) :
+# passée cette date, la CI redevient bloquante et force la correction.
+
+# Next.js 14.2.x — RCE non authentifiées, corrigées seulement en Next 16 (migration majeure).
+# Atténuation : endpoint /_next/image désactivé (images.unoptimized) ; le web n'est pas hébergé
+# sur Windows en production Hetzner. SmarterASP (Windows) est exposé à GHSA-p293 : à quitter.
+GHSA-2xp9-vwfh-vxw4 exp:2027-02-28
+GHSA-2464-fhr4-w9xw exp:2027-02-28
+GHSA-p293-qw3h-jr36 exp:2027-02-28
+CVE-2026-75604 exp:2027-02-28

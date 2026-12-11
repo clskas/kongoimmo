@@ -24,7 +24,7 @@ echo "==> Fuseau horaire (Kinshasa)"
 timedatectl set-timezone Africa/Kinshasa || true
 
 echo "==> Swap 2 Go (utile sur CX22 / CAX11)"
-if ! swapon --show | grep -q /swapfile; then
+if ! grep -q /swapfile <<<"$(swapon --show)"; then
   fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
   sysctl -w vm.swappiness=10 && echo 'vm.swappiness=10' > /etc/sysctl.d/99-swappiness.conf

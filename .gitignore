@@ -30,3 +30,6 @@ api/tests.express-backup/
 config/API_KEYS.env
 api/uploads/
 *.tsbuildinfo
+
+# État des déploiements (serveur)
+.deploy-state/

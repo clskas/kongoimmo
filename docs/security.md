@@ -36,7 +36,7 @@
 
 ## Déploiement
 
-- [x] Pipeline DevSecOps — `.github/workflows/devsecops.yml`
+- [x] Pipeline CI/CD — `.github/workflows/ci.yml` + `security.yml` (voir docs/CI-CD.md)
 - [x] Backup avant migrate dans `scripts/deploy.sh`
 - [ ] Configurer secrets GitHub (voir [docs/devsecops.md](devsecops.md))
 - [ ] Désactiver `OTP_MOCK` en production

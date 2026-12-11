@@ -7,8 +7,8 @@ KongoImmo utilise une stratégie de tests en trois couches :
 | Couche | Outil | Emplacement | CI |
 |--------|-------|-------------|-----|
 | **Unitaires** | Jest | `api/tests/unit/` | `ci.yml` (job `api`) |
-| **Régression API** | Jest + Supertest | `api/tests/regression/` | `ci.yml` + `devsecops.yml` |
-| **Régression Web (E2E)** | Playwright | `web/e2e/` | `ci.yml` + `devsecops.yml` |
+| **Régression API** | Jest + Supertest | `api/tests/regression/` | `ci.yml` |
+| **Régression Web (E2E)** | Playwright | `web/e2e/` | `ci.yml` |
 
 Les tests de régression bloquent le pipeline DevSecOps **avant** le build Docker et le déploiement.
 

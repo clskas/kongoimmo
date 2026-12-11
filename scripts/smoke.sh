@@ -10,7 +10,7 @@ echo "[smoke] API = $API_URL"
 
 echo "[smoke] GET /health"
 HEALTH=$(curl -fsS "$API_URL/health")
-echo "$HEALTH" | grep -qi 'ok\|healthy\|status' || echo "$HEALTH"
+grep -qi 'ok\|healthy\|status' <<<"$HEALTH" || echo "$HEALTH"
 echo "[smoke] health OK"
 
 echo "[smoke] POST /auth/otp/request"

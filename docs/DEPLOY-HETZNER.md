@@ -24,7 +24,7 @@ Fichiers : [`deploy/hetzner/`](../deploy/hetzner/) — `docker-compose.yml`, `Ca
 | Volume (plus tard) | Si les vidéos dépassent ~25 Go : monter un Volume et y déplacer le volume Docker `uploads`, ou passer sur Object Storage | 0,044 €/Go |
 
 > Images ARM (CAX) : les images Docker de la CI sont construites en `linux/amd64`. Pour CAX, ajouter
-> `platforms: linux/amd64,linux/arm64` aux étapes `docker/build-push-action` de `devsecops.yml`.
+> `platforms: linux/amd64,linux/arm64` à l'étape `Build & push` de `ci.yml`.
 
 Ajoutez votre clé SSH à la création du serveur.
 
@@ -49,9 +49,9 @@ Le script : mises à jour automatiques, utilisateur `deploy` (docker + sudo), SS
 ssh deploy@IP_SERVEUR
 git clone <URL_DU_DEPOT> /opt/kongoimmo && cd /opt/kongoimmo
 cp deploy/hetzner/.env.example .env
-nano .env            # POSTGRES_PASSWORD, JWT_SECRET, API_DOMAIN, CORS_ORIGINS, SERDIPAY_*, DOCKERHUB_USERNAME
+nano .env            # POSTGRES_PASSWORD, JWT_SECRET, API_DOMAIN, CORS_ORIGINS, SERDIPAY_*, IMAGE_PREFIX
 chmod 600 .env
-docker login         # si les images Docker Hub sont privées
+docker login ghcr.io # seulement pour un déploiement manuel si les images sont privées
 ```
 
 Générer les secrets : `openssl rand -base64 48` (JWT) et `openssl rand -base64 32 | tr -d '/+='` (Postgres).
@@ -75,19 +75,11 @@ docker compose exec postgres psql -U kongoimmo -d kongoimmo \
 
 ## 6. Déploiement continu (GitHub Actions)
 
-Le job `deploy` de `.github/workflows/devsecops.yml` se connecte en SSH et lance `scripts/deploy.sh`.
-Dans **Settings → Secrets and variables → Actions** :
-
-| Type | Nom | Valeur |
-|------|-----|--------|
-| Secret | `DEPLOY_HOST` | IP du serveur |
-| Secret | `DEPLOY_USER` | `deploy` |
-| Secret | `DEPLOY_SSH_KEY` | clé privée dédiée à la CI (ajouter la publique dans `~deploy/.ssh/authorized_keys`) |
-| Secret | `DEPLOY_PATH` | `/opt/kongoimmo` |
-| Secret | `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` | compte Docker Hub |
-| Variable | `DEPLOY_COMPOSE_FILE` | `deploy/hetzner/docker-compose.yml` |
-
-Chaque push sur `main` : tests → images taguées au SHA → déploiement → smoke test.
+Chaque push sur `main` : tests → images `ghcr.io/<propriétaire>/kongoimmo-*:<sha>` → déploiement
+(après approbation si activée) → smoke test → rollback automatique en cas d'échec.
+Configuration de l'environnement GitHub `production` (secrets `DEPLOY_*`, variables `API_URL` et
+`DEPLOY_COMPOSE_FILE=deploy/hetzner/docker-compose.yml`) : voir [CI-CD.md](CI-CD.md#2-environnements).
+La clé `DEPLOY_SSH_KEY` doit être dédiée à la CI (clé publique dans `~deploy/.ssh/authorized_keys`).
 
 ## 7. Sauvegardes
 
@@ -115,7 +107,7 @@ docker run --rm -v kongoimmo_uploads:/data -v "$PWD":/in alpine tar -xzf /in/upl
 | Logs API | `docker compose logs -f --tail=100 api` |
 | État | `docker compose ps` |
 | Redémarrer | `docker compose restart api` |
-| Rollback | `KONGOIMMO_IMAGE_TAG=<ancien-sha> bash scripts/deploy.sh` (les migrations sont additives) |
+| Rollback | `bash scripts/deploy.sh --rollback` (version précédente) ou `KONGOIMMO_IMAGE_TAG=<sha> bash scripts/deploy.sh` |
 | Console SQL | `docker compose exec postgres psql -U kongoimmo -d kongoimmo` |
 
 (`COMPOSE_FILE` est défini dans `.env` : chargez-le avec `set -a; source .env; set +a` ou passez `-f deploy/hetzner/docker-compose.yml`.)

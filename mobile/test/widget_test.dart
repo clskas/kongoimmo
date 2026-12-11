@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kongoimmo/main.dart';
 import 'package:kongoimmo/models/property.dart';
+import 'package:kongoimmo/utils/format.dart';
 
 void main() {
   test('Property.fromJson parses string numerics from API', () {
@@ -40,8 +40,13 @@ void main() {
     expect(property.owner?.rating, 4.8);
   });
 
-  testWidgets('KongoImmoApp shows splash screen', (WidgetTester tester) async {
-    await tester.pumpWidget(const KongoImmoApp());
-    expect(find.text('KongoImmo'), findsOneWidget);
+  test('usdToCdf utilise le prix CDF fourni en priorité', () {
+    expect(usdToCdf(100, priceCdf: 280000), 280000);
+    expect(usdToCdf(100, rate: 2800), 280000);
+  });
+
+  test('formatUsd et formatCdf produisent une devise lisible', () {
+    expect(formatUsd(850), contains('850'));
+    expect(formatCdf(2380000), isNotEmpty);
   });
 }

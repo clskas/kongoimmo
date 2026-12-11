@@ -25,7 +25,7 @@ services:
     networks: [backend]
 
   api:
-    image: ${DOCKERHUB_USERNAME}/kongoimmo-api:${KONGOIMMO_IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX}/kongoimmo-api:${KONGOIMMO_IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -50,7 +50,7 @@ services:
 
   web:
     profiles: ["web"]
-    image: ${DOCKERHUB_USERNAME}/kongoimmo-web:${KONGOIMMO_IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX}/kongoimmo-web:${KONGOIMMO_IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on: [api]
     environment:
