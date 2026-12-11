@@ -3,12 +3,12 @@
 #   docker build -f web/Dockerfile .
 # Fichiers exclus : web/Dockerfile.dockerignore
 
-FROM node:22.24.0-alpine3.25 AS deps
+FROM node:26.14.0-alpine3.25 AS deps
 WORKDIR /app/web
 COPY web/package*.json ./
 RUN npm ci
 
-FROM node:22.24.0-alpine3.25 AS builder
+FROM node:26.14.0-alpine3.25 AS builder
 WORKDIR /app/web
 COPY --from=deps /app/web/node_modules ./node_modules
 COPY web/ ./
@@ -18,7 +18,7 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM node:22.24.0-alpine3.25 AS runner
+FROM node:26.14.0-alpine3.25 AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
