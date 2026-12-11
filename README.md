@@ -19,12 +19,21 @@ KongoImmo/
 │   ├── database/     # Schéma + guide migrations
 │   └── security.md   # Checklist sécurité
 ├── .github/workflows/
-│   ├── devsecops.yml   # Pipeline complet (sécurité → deploy)
-│   └── pr-checks.yml   # PR develop → réutilise devsecops
+│   ├── ci.yml              # Tests, sécurité, images GHCR, déploiement
+│   ├── deploy.yml          # Déploiement + smoke + rollback
+│   ├── security.yml        # CodeQL + Trivy hebdomadaire
+│   └── mobile-release.yml  # AAB signé, contrôle iOS
 ├── docker-compose.yml       # Dev (PostgreSQL)
 ├── docker-compose.prod.yml  # Prod (API + Web + DB)
 └── README.md
 ```
+
+## Mise en ligne
+
+- Audit et feuille de route : [docs/AUDIT-2026-12.md](docs/AUDIT-2026-12.md)
+- Backend sur Hetzner : [docs/DEPLOY-HETZNER.md](docs/DEPLOY-HETZNER.md)
+- Google Play / App Store : [docs/MOBILE-STORES.md](docs/MOBILE-STORES.md)
+- Pipeline CI/CD : [docs/CI-CD.md](docs/CI-CD.md)
 
 ## Prérequis
 
@@ -139,29 +148,14 @@ Guide complet : [docs/database/migrations.md](docs/database/migrations.md)
 
 ## CI/CD (GitHub Actions)
 
-Pipeline **DevSecOps** (`.github/workflows/devsecops.yml`) :
+| Événement | Ce qui tourne |
+|-----------|---------------|
+| PR → `main` / `develop` | Tests des seuls projets modifiés (API, web, E2E, mobile), sécurité bloquante, build des images, check agrégé **CI OK** |
+| Push `develop` | Tout → images GHCR → déploiement staging → smoke |
+| Push `main` | Tout → images GHCR → déploiement production → smoke → rollback auto si KO → si `mobile/` a changé : Google Play production + App Store |
+| Chaque lundi | CodeQL, rapport Trivy, PR Dependabot groupées |
 
-| Job | Push `main` | Push `develop` | PR → `main` |
-|-----|-------------|----------------|-------------|
-| 1 Security (audit, Trivy, Gitleaks) | ✅ | ✅ | ✅ |
-| 2 Quality (lint, build, unit) | ✅ | ✅ | ✅ |
-| 3 Regression (Jest + Playwright) | ✅ | ✅ | ✅ |
-| 4 Build & push Docker Hub | ✅ | — | — |
-| 5 Deploy VPS (`scripts/deploy.sh`) | ✅ | — | — |
-
-Documentation : **[docs/devsecops.md](docs/devsecops.md)** (diagramme, rollback, tests locaux).
-
-### Secrets GitHub requis
-
-| Secret | Usage |
-|--------|--------|
-| `DOCKERHUB_USERNAME` | Nom d'utilisateur Docker Hub |
-| `DOCKERHUB_TOKEN` | Token Docker Hub (push/pull) |
-| `NEXT_PUBLIC_API_URL` | URL API publique pour build Web |
-| `DEPLOY_HOST` | IP/hostname VPS |
-| `DEPLOY_USER` | Utilisateur SSH dédié |
-| `DEPLOY_SSH_KEY` | Clé privée SSH |
-| `DEPLOY_PATH` | Chemin clone git sur le VPS |
+Configuration (environnements, secrets, protection de branche) : **[docs/CI-CD.md](docs/CI-CD.md)**.
 
 Secrets **production** (`DATABASE_URL`, `JWT_SECRET`, …) : fichier `.env` sur le serveur uniquement — voir `.env.prod.example`.
 
@@ -169,7 +163,7 @@ Secrets **production** (`DATABASE_URL`, `JWT_SECRET`, …) : fichier `.env` sur 
 
 ```bash
 cp .env.prod.example .env   # remplir sur le serveur
-export DOCKERHUB_USERNAME=... KONGOIMMO_IMAGE_TAG=latest
+export IMAGE_PREFIX=ghcr.io/clskas KONGOIMMO_IMAGE_TAG=<sha>
 docker compose -f docker-compose.prod.yml pull
 bash scripts/deploy.sh
 ```

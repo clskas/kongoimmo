@@ -20,7 +20,7 @@ services:
       - kongoimmo
 
   api:
-    image: ${DOCKERHUB_USERNAME}/kongoimmo-api:${KONGOIMMO_IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX}/kongoimmo-api:${KONGOIMMO_IMAGE_TAG:-latest}
     container_name: kongoimmo-api-prod
     restart: unless-stopped
     depends_on:
@@ -37,7 +37,7 @@ services:
       - kongoimmo
 
   web:
-    image: ${DOCKERHUB_USERNAME}/kongoimmo-web:${KONGOIMMO_IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX}/kongoimmo-web:${KONGOIMMO_IMAGE_TAG:-latest}
     container_name: kongoimmo-web-prod
     restart: unless-stopped
     depends_on:

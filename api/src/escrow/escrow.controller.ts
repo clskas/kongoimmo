@@ -60,11 +60,15 @@ export class EscrowController {
     if (!isPayer && !isPayee && user.role !== 'admin') {
       throw new UnauthorizedException('Non autorisé');
     }
+    if (tx.status === 'cancelled') throw new BadRequestException('Transaction annulée');
     const step = tx.current_step;
     if (step >= 5) return tx;
     if (step === 1 && !isPayee) throw new BadRequestException('Seul le destinataire peut accepter');
     if (step === 2 && !isPayer) throw new BadRequestException('Seul le payeur peut effectuer le paiement');
     if (step === 3 && !isPayee) throw new BadRequestException('Seul le destinataire peut confirmer les clés');
+    // Libération des fonds : uniquement le payeur (locataire/acheteur) qui confirme avoir reçu les clés
+    // — sinon le bénéficiaire pourrait se libérer lui-même les fonds séquestrés.
+    if (step === 4 && !isPayer) throw new BadRequestException('Seul le payeur peut libérer les fonds');
 
     // Step 2 → paid: initiate SerdiPay Mobile Money
     if (step === 2) {

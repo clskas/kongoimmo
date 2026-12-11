@@ -135,6 +135,9 @@ const sw: Translations = {
     advertisements: "Matangazo",
     contracts: "Mikataba",
     subscriptions: "Usajili",
+    transactions: "Miamala",
+    reviews: "Maoni",
+    auditLog: "Kumbukumbu za ukaguzi",
     administration: "Usimamizi",
     backToSite: "Rudi kwenye tovuti",
     // Access control

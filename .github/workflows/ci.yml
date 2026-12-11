@@ -1,0 +1,527 @@
+# KongoImmo — pipeline CI/CD principal.
+#
+#   PR (main, develop) : seuls les projets modifiés sont testés, en parallèle.
+#   Push develop       : tout est testé → images GHCR → déploiement staging → smoke.
+#   Push main          : tout est testé → images GHCR → déploiement production (approbation
+#                        possible via l'environnement « production ») → smoke → rollback auto.
+#
+# Check unique à rendre obligatoire dans la protection de branche : « CI OK ».
+# Voir docs/CI-CD.md (secrets, variables, protection de branche).
+name: CI/CD
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+# PR : un nouveau push annule l'exécution précédente.
+# main/develop : jamais d'annulation (un déploiement interrompu laisserait le serveur à moitié à jour).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22"
+  FLUTTER_VERSION: "3.32.6"
+  # Runners épinglés : ubuntu-latest est passé en 26.04, non supporté par Playwright 1.x actuel.
+
+jobs:
+  # ───────────────────────────── Détection des changements ─────────────────────────────
+  changes:
+    name: Changements
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    outputs:
+      api: ${{ steps.filter.outputs.api == 'true' || github.event_name != 'pull_request' }}
+      web: ${{ steps.filter.outputs.web == 'true' || github.event_name != 'pull_request' }}
+      mobile: ${{ steps.filter.outputs.mobile == 'true' || github.event_name != 'pull_request' }}
+      workflows: ${{ steps.filter.outputs.workflows == 'true' || github.event_name != 'pull_request' }}
+      images: ${{ steps.images.outputs.list }}
+      # Vrai changement mobile (aussi sur push, comparé au commit précédent) → publication stores
+      mobile_changed: ${{ steps.filter.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            api:
+              - 'api/**'
+              - 'docs/api/**'
+              - 'docs/database/**'
+            web:
+              - 'web/**'
+            mobile:
+              - 'mobile/**'
+            workflows:
+              - '.github/**'
+              - 'scripts/**'
+              - 'deploy/**'
+              - 'docker-compose*.yml'
+      - name: Images à construire
+        id: images
+        run: |
+          list='[]'
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            list='["api","web"]'
+          else
+            [ "${{ steps.filter.outputs.api }}" = "true" ] && list=$(echo "$list" | jq -c '. + ["api"]')
+            [ "${{ steps.filter.outputs.web }}" = "true" ] && list=$(echo "$list" | jq -c '. + ["web"]')
+          fi
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+  # ───────────────────────────── API ─────────────────────────────
+  api:
+    name: API — lint, build, tests
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: kongoimmo
+          POSTGRES_PASSWORD: kongoimmo_test
+          POSTGRES_DB: kongoimmo_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kongoimmo -d kongoimmo_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: api
+    env:
+      DATABASE_URL: postgresql://kongoimmo:kongoimmo_test@localhost:5432/kongoimmo_test
+      NODE_ENV: test
+      OTP_MOCK: "true"
+      JWT_SECRET: kongoimmo-test-jwt-secret-ci
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - name: Lint + types
+        run: npm run lint
+      - name: Build
+        run: npm run build
+      - name: OpenAPI présent
+        run: npm run docs:check
+      - name: Tests (unitaires + régression, couverture)
+        run: npx jest --config jest.config.js --runInBand --forceExit --ci --coverage
+      - name: Résumé couverture
+        if: always()
+        run: |
+          if [ -f coverage/lcov.info ]; then
+            node -e "
+              const l=require('fs').readFileSync('coverage/lcov.info','utf8');
+              let f=0,h=0;for(const m of l.matchAll(/^LF:(\d+)\nLH:(\d+)/gm)){f+=+m[1];h+=+m[2]}
+              const p=f?(100*h/f).toFixed(1):'0';
+              require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### API — couverture des lignes : '+p+' %\n');
+            "
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-coverage
+          path: api/coverage/lcov.info
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # ───────────────────────────── Web ─────────────────────────────
+  web:
+    name: Web — lint, types, build
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Cache Next.js
+        uses: actions/cache@v4
+        with:
+          path: web/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-${{ hashFiles('web/src/**') }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-
+      - run: npm ci
+      - run: npm run lint
+      - name: Types
+        run: npx tsc --noEmit
+      - run: npm run build
+
+  # ───────────────────────────── E2E (API + Web réels) ─────────────────────────────
+  e2e:
+    name: E2E — Playwright
+    needs: changes
+    if: needs.changes.outputs.api == 'true' || needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: kongoimmo
+          POSTGRES_PASSWORD: kongoimmo_test
+          POSTGRES_DB: kongoimmo_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kongoimmo -d kongoimmo_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://kongoimmo:kongoimmo_test@localhost:5432/kongoimmo_test
+      NODE_ENV: test
+      OTP_MOCK: "true"
+      JWT_SECRET: kongoimmo-test-jwt-secret-regression
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      NEXT_TELEMETRY_DISABLED: "1"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            web/package-lock.json
+      - name: Build API
+        working-directory: api
+        run: npm ci && npm run build
+      - name: Install web
+        working-directory: web
+        run: npm ci
+      - name: Cache navigateurs Playwright
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - name: Installer Chromium
+        working-directory: web
+        run: |
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Build web
+        working-directory: web
+        run: npm run build
+      - name: Playwright
+        working-directory: web
+        run: npm run test:e2e:ci
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            web/test-results/
+            web/playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # ───────────────────────────── Mobile ─────────────────────────────
+  mobile:
+    name: Mobile — analyse, tests
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Cache pub
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('mobile/pubspec.lock') }}
+      - run: flutter pub get
+      - name: Analyse (erreurs et warnings bloquants)
+        run: flutter analyze --no-fatal-infos
+      - name: Tests
+        run: flutter test --reporter=github
+
+  # ───────────────────────────── Sécurité (bloquante) ─────────────────────────────
+  security:
+    name: Sécurité — secrets, vulnérabilités
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write   # commentaire dependency-review
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0     # gitleaks analyse l'historique de la PR
+
+      # CLI officielle (l'action gitleaks exige une licence payante pour les organisations)
+      - name: Gitleaks — secrets commités (nouveaux commits)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          range="HEAD~1..HEAD"
+          if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ] \
+             && git cat-file -e "$BASE_SHA" 2>/dev/null; then
+            range="$BASE_SHA..HEAD"
+          fi
+          echo "Analyse de $range"
+          docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git --log-opts="$range" --redact --no-banner -v /repo
+
+      # Nécessite le « Dependency graph » du dépôt (Settings → Code security). S'il est désactivé,
+      # l'étape est ignorée avec un avertissement au lieu de faire échouer la CI ; Trivy couvre le reste.
+      - name: Dependency graph activé ?
+        id: depgraph
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/dependency-graph/sbom" --silent 2>/dev/null; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Dependency graph désactivé — dependency-review ignoré. Activez-le : Settings → Code security → Dependency graph."
+          fi
+
+      - name: Dependency review — nouvelles dépendances vulnérables
+        if: github.event_name == 'pull_request' && steps.depgraph.outputs.enabled == 'true'
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+      # Bloque sur toute vulnérabilité CRITIQUE corrigeable non listée dans .trivyignore
+      # (chaque exception y a une date d'expiration).
+      - name: Trivy — dépendances (CRITICAL bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+          format: table
+
+      - name: npm audit (rapport)
+        if: always()
+        run: |
+          {
+            echo "### npm audit (dépendances de production)"
+            for d in api web; do
+              echo "**$d** : $(cd $d && npm audit --omit=dev --json 2>/dev/null | jq -c '.metadata.vulnerabilities // {}')"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ───────────────────────────── Workflows / scripts ─────────────────────────────
+  lint-ci:
+    name: Lint workflows & scripts
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+      - name: ShellCheck
+        run: shellcheck -S warning scripts/*.sh deploy/hetzner/*.sh
+
+  # ───────────────────────────── Images Docker ─────────────────────────────
+  # PR : build sans push, en parallèle des tests (valide Dockerfile + scan de l'image).
+  docker-validate:
+    name: Image ${{ matrix.service }} (validation)
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.images != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.images) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          # web : contexte = racine (docs/utilisateur), filtré par web/Dockerfile.dockerignore
+          context: ${{ matrix.service == 'web' && '.' || './api' }}
+          file: ./${{ matrix.service }}/Dockerfile
+          load: true
+          tags: kongoimmo-${{ matrix.service }}:ci
+          build-args: NEXT_PUBLIC_API_URL=http://localhost:4000
+          cache-from: type=gha,scope=${{ matrix.service }}
+      - name: Trivy — image (CRITICAL bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: kongoimmo-${{ matrix.service }}:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+          format: table
+
+  # Push main/develop : uniquement si tous les tests sont verts → GHCR + SBOM + provenance.
+  docker-publish:
+    name: Image ${{ matrix.service }} (publication)
+    needs: [changes, api, web, e2e, mobile, security]
+    if: >-
+      always() && github.event_name != 'pull_request' &&
+      !cancelled() && !contains(needs.*.result, 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        service: [api, web]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nom et tags
+        id: meta
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/kongoimmo-${{ matrix.service }}"
+          if [ "$GITHUB_REF" = "refs/heads/develop" ]; then prefix="develop-"; channel="develop-latest"; else prefix=""; channel="latest"; fi
+          {
+            echo "image=${image}"
+            echo "ref=${image}:${prefix}${GITHUB_SHA}"
+            echo "tags=${image}:${prefix}${GITHUB_SHA},${image}:${channel}"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build & push
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          # web : contexte = racine (docs/utilisateur), filtré par web/Dockerfile.dockerignore
+          context: ${{ matrix.service == 'web' && '.' || './api' }}
+          file: ./${{ matrix.service }}/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ github.ref == 'refs/heads/develop' && vars.STAGING_API_URL || vars.PRODUCTION_API_URL || 'http://localhost:4000' }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+          provenance: mode=max
+          sbom: true
+      - name: Trivy — image publiée (CRITICAL bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.meta.outputs.ref }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+          format: table
+      - name: Attestation de provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  # ───────────────────────────── Déploiements ─────────────────────────────
+  deploy-staging:
+    name: Déploiement staging
+    needs: docker-publish
+    if: always() && needs.docker-publish.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+      image_tag: develop-${{ github.sha }}
+      git_ref: develop
+    secrets: inherit
+    permissions:
+      contents: read
+      packages: read
+
+  deploy-production:
+    name: Déploiement production
+    needs: docker-publish
+    if: always() && needs.docker-publish.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+      image_tag: ${{ github.sha }}
+      git_ref: main
+    secrets: inherit
+    permissions:
+      contents: read
+      packages: read
+
+  # ───────────────────────────── Publication stores ─────────────────────────────
+  # Automatique sur main dès que l'app mobile a changé ET que tout est vert :
+  # tests (API, web, E2E, mobile), sécurité, images et déploiement backend réussis.
+  mobile-release:
+    name: Publication stores
+    needs: [changes, mobile, deploy-production]
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.changes.outputs.mobile_changed == 'true' &&
+      needs.mobile.result == 'success' && needs.deploy-production.result == 'success'
+    uses: ./.github/workflows/mobile-release.yml
+    with:
+      run_number: ${{ github.run_number }}
+    secrets: inherit
+    permissions:
+      contents: read
+
+  # ───────────────────────────── Check agrégé ─────────────────────────────
+  # Seul check à rendre obligatoire : réussit si chaque job a réussi ou a été ignoré
+  # (projet non modifié), échoue sinon.
+  ci-ok:
+    name: CI OK
+    needs: [changes, api, web, e2e, mobile, security, lint-ci, docker-validate, docker-publish]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Vérifier les résultats
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$RESULTS" | jq -e 'to_entries | any(.value.result == "failure" or .value.result == "cancelled")' >/dev/null; then
+            echo "::error::Au moins un job a échoué"
+            exit 1
+          fi

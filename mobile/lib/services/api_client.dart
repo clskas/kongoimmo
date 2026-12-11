@@ -38,7 +38,13 @@ class ApiClient {
     String message = 'Erreur serveur (${res.statusCode})';
     try {
       final body = jsonDecode(res.body) as Map<String, dynamic>;
-      message = body['error'] as String? ?? message;
+      // Nest renvoie { message } ; les anciens contrôleurs { error }
+      final raw = body['error'] ?? body['message'];
+      if (raw is String && raw.isNotEmpty) {
+        message = raw;
+      } else if (raw is List && raw.isNotEmpty) {
+        message = raw.first.toString();
+      }
     } catch (_) {}
     throw ApiException(message, statusCode: res.statusCode);
   }
@@ -235,6 +241,14 @@ class ApiClient {
         .get(_uri('/users/me'), headers: await _headers(auth: true))
         .timeout(const Duration(seconds: 15));
     return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  /// Suppression définitive du compte (exigence Google Play / App Store).
+  Future<void> deleteAccount() async {
+    final res = await _client
+        .delete(_uri('/users/me'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 20));
+    await _handleResponse(res, (_) => null);
   }
 
   Future<Map<String, dynamic>> updateUserProfile(Map<String, dynamic> body) async {

@@ -1,0 +1,39 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# API REST + WebSocket (Socket.IO) — certificat Let's Encrypt automatique
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	# Vidéos jusqu'à ~100 Mo (aligné sur multer côté API)
+	request_body {
+		max_size 120MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	# Médias : cache navigateur / CDN long (noms de fichiers = UUID immuables)
+	@uploads path /uploads/*
+	header @uploads Cache-Control "public, max-age=2592000, immutable"
+
+	reverse_proxy api:4000 {
+		header_up X-Real-IP {remote_host}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
+
+# Front web Next.js (optionnel) : définir WEB_DOMAIN et lancer avec --profile web
+# Décommentez si le web est aussi hébergé sur ce serveur.
+# {$WEB_DOMAIN} {
+# 	encode zstd gzip
+# 	reverse_proxy web:3000
+# }

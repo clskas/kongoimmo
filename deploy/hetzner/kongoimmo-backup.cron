@@ -1,0 +1,2 @@
+# Sauvegarde KongoImmo tous les jours à 02:30 (heure de Kinshasa)
+30 2 * * * deploy /bin/bash /opt/kongoimmo/deploy/hetzner/backup-offsite.sh >> /var/log/kongoimmo-backup.log 2>&1

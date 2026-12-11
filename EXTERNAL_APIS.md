@@ -75,7 +75,7 @@ L’app est complète en **mode mock**. Seules les clés ci-dessous manquent pou
 ## 10. CI / Déploiement
 | Service | Outil | Env/Secrets |
 |---|---|---|
-| Docker Hub | `docker/login-action`, `docker/build-push-action` | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` |
+| GitHub Container Registry | `docker/login-action`, `docker/build-push-action` | `GITHUB_TOKEN` (automatique) |
 | Déploiement SSH | `appleboy/ssh-action` | `DEPLOY_HOST`, `DEPLOY_SSH_KEY` |
 | SmarterASP | FTP / Node panel | Voir `docs/DEPLOY-SMARTERASP.md` |
 | Scan sécurité | `aquasecurity/trivy-action`, `gitleaks/gitleaks-action` | — |

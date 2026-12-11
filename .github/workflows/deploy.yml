@@ -1,0 +1,127 @@
+# Déploiement (appelé par ci.yml) ou lancement manuel : redéploiement / rollback d'un tag précis.
+#
+# Par environnement GitHub (Settings → Environments → staging | production) :
+#   Secrets   : DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_PATH
+#   Variables : API_URL (smoke test, ex. https://api.kongoimmo.cd)
+#               DEPLOY_COMPOSE_FILE (ex. deploy/hetzner/docker-compose.yml)
+#   Production : activer « Required reviewers » pour exiger une approbation avant mise en ligne.
+# Sans DEPLOY_HOST, le déploiement est ignoré (notice) au lieu d'échouer.
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment: { type: string, required: true }
+      image_tag: { type: string, required: true }
+      git_ref: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environnement
+        type: choice
+        options: [staging, production]
+        required: true
+      image_tag:
+        description: "Tag d'image à déployer (SHA de commit, ou develop-<sha> pour staging)"
+        type: string
+        required: true
+      git_ref:
+        description: Branche des scripts / compose sur le serveur
+        type: string
+        default: main
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: ${{ inputs.environment }} ← ${{ inputs.image_tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.API_URL }}
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}
+      KONGOIMMO_IMAGE_TAG: ${{ inputs.image_tag }}
+      REGISTRY: ghcr.io
+      REGISTRY_USER: ${{ github.actor }}
+      REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      COMPOSE_FILE: ${{ vars.DEPLOY_COMPOSE_FILE || (inputs.environment == 'staging' && 'docker-compose.staging.yml' || 'docker-compose.prod.yml') }}
+      DOTENV_FILE: ${{ inputs.environment == 'staging' && '.env.staging' || '.env' }}
+      GIT_REF: ${{ inputs.git_ref }}
+    steps:
+      - name: Configuration présente ?
+        id: cfg
+        run: |
+          if [ -z "$DEPLOY_HOST" ]; then
+            echo "::notice::Secrets de déploiement absents pour « ${{ inputs.environment }} » — déploiement ignoré."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+          # ghcr.io exige un nom en minuscules
+          echo "IMAGE_PREFIX=${IMAGE_PREFIX,,}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.enabled == 'true'
+
+      - name: Déployer (backup → migrations → redémarrage → health check, rollback auto si KO)
+        if: steps.cfg.outputs.enabled == 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          command_timeout: 20m
+          envs: IMAGE_PREFIX,KONGOIMMO_IMAGE_TAG,REGISTRY,REGISTRY_USER,REGISTRY_TOKEN,COMPOSE_FILE,DOTENV_FILE,GIT_REF
+          script: |
+            set -euo pipefail
+            cd "${{ secrets.DEPLOY_PATH }}"
+            git fetch --quiet origin "$GIT_REF"
+            git checkout --quiet "$GIT_REF"
+            git reset --quiet --hard "origin/$GIT_REF"
+            export IMAGE_PREFIX KONGOIMMO_IMAGE_TAG REGISTRY REGISTRY_USER REGISTRY_TOKEN COMPOSE_FILE DOTENV_FILE
+            bash scripts/deploy.sh
+
+      - name: Smoke test
+        id: smoke
+        if: steps.cfg.outputs.enabled == 'true' && vars.API_URL != ''
+        env:
+          SMOKE_API_URL: ${{ vars.API_URL }}
+          SMOKE_PHONE: ${{ secrets.SMOKE_PHONE }}
+        run: |
+          for i in 1 2 3; do
+            bash scripts/smoke.sh && exit 0
+            echo "Smoke KO (tentative $i/3), nouvel essai dans 10 s…"; sleep 10
+          done
+          exit 1
+
+      - name: Rollback (smoke KO)
+        if: failure() && steps.smoke.outcome == 'failure'
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          envs: IMAGE_PREFIX,REGISTRY,REGISTRY_USER,REGISTRY_TOKEN,COMPOSE_FILE,DOTENV_FILE
+          script: |
+            set -euo pipefail
+            cd "${{ secrets.DEPLOY_PATH }}"
+            export IMAGE_PREFIX REGISTRY REGISTRY_USER REGISTRY_TOKEN COMPOSE_FILE DOTENV_FILE
+            bash scripts/deploy.sh --rollback
+
+      - name: Résumé
+        if: always() && steps.cfg.outputs.enabled == 'true'
+        run: |
+          {
+            echo "### Déploiement ${{ inputs.environment }}"
+            echo "- Image : \`$IMAGE_PREFIX/kongoimmo-api:$KONGOIMMO_IMAGE_TAG\`"
+            echo "- Smoke : ${{ steps.smoke.outcome || 'non lancé (variable API_URL absente)' }}"
+          } >> "$GITHUB_STEP_SUMMARY"

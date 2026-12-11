@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:20.19.0-alpine3.20 AS builder
+FROM node:22.24.0-alpine3.25 AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -8,11 +8,12 @@ COPY nest-cli.json tsconfig.json ./
 COPY src ./src
 RUN npm run build
 
-FROM node:20.19.0-alpine3.20 AS runner
+FROM node:22.24.0-alpine3.25 AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-RUN apk add --no-cache postgresql16-client wget \
+RUN apk upgrade --no-cache \
+  && apk add --no-cache postgresql17-client wget \
   && addgroup -g 1001 -S nodejs \
   && adduser -S kongoimmo -u 1001 -G nodejs
 
@@ -22,10 +23,13 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist ./dist
 COPY migrations ./migrations
 COPY scripts ./scripts
+# scripts/migrate.ts importe ../src/database/pool-config (exécuté via tsx, désormais en dépendance prod)
+COPY src/database/pool-config.ts ./src/database/pool-config.ts
 # OpenAPI served by Nest at /api/docs (path relative to dist/)
 COPY docs ./docs
 
-RUN mkdir -p /app/backups && chown -R kongoimmo:nodejs /app
+# uploads + backups : à monter en volumes persistants (sinon perdus à chaque redéploiement)
+RUN mkdir -p /app/backups /app/uploads && chown -R kongoimmo:nodejs /app
 
 USER kongoimmo
 EXPOSE 4000

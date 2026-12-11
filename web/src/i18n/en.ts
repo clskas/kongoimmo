@@ -135,6 +135,9 @@ const en: Translations = {
     advertisements: "Advertisements",
     contracts: "Contracts",
     subscriptions: "Subscriptions",
+    transactions: "Transactions",
+    reviews: "Reviews",
+    auditLog: "Audit log",
     administration: "Administration",
     backToSite: "Back to site",
     // Access control

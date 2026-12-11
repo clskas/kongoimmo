@@ -624,3 +624,99 @@ export function subscribeToPlan(token: string, planId: string, autoRenew = true)
 }
 
 export { USE_HTTPONLY };
+
+// ── Administration : suspension, escrow, avis, audit ──────────────────────
+
+export function suspendAdminUser(token: string, id: string, reason?: string): Promise<void> {
+  return fetchJson(`/admin/users/${id}/suspend`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export function unsuspendAdminUser(token: string, id: string): Promise<void> {
+  return fetchJson(`/admin/users/${id}/unsuspend`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export interface AdminEscrow {
+  id: string;
+  status: string;
+  current_step: number;
+  amount_usd: string;
+  amount_cdf?: string | null;
+  payment_method?: string | null;
+  created_at: string;
+  property_title: string;
+  payer_name?: string | null;
+  payer_phone: string;
+  payee_name?: string | null;
+  payee_phone: string;
+}
+
+export function getAdminEscrow(token: string, status?: string): Promise<AdminEscrow[]> {
+  const qs = status ? `?status=${encodeURIComponent(status)}` : "";
+  return fetchJson<AdminEscrow[]>(`/admin/escrow${qs}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function cancelAdminEscrow(token: string, id: string, reason?: string): Promise<void> {
+  return fetchJson(`/admin/escrow/${id}/cancel`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export interface AdminReview {
+  id: string;
+  rating: number;
+  comment?: string | null;
+  created_at: string;
+  reviewer_name?: string | null;
+  reviewer_phone: string;
+  reviewee_name?: string | null;
+  property_title?: string | null;
+}
+
+export function getAdminReviews(token: string): Promise<AdminReview[]> {
+  return fetchJson<AdminReview[]>("/admin/reviews", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function deleteAdminReview(token: string, id: string): Promise<void> {
+  return fetchJson(`/admin/reviews/${id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export interface AdminAuditEntry {
+  id: string;
+  action: string;
+  target_type: string;
+  target_id?: string | null;
+  details?: Record<string, unknown> | null;
+  created_at: string;
+  admin_name?: string | null;
+  admin_phone?: string | null;
+}
+
+export function getAdminAuditLog(token: string): Promise<AdminAuditEntry[]> {
+  return fetchJson<AdminAuditEntry[]>("/admin/audit-log", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+/** Suppression définitive du compte (exigence Google Play / App Store). */
+export function deleteMyAccount(token: string): Promise<void> {
+  return fetchJson("/users/me", {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}

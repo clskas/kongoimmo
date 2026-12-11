@@ -3,8 +3,21 @@
 /// Configurable via `--dart-define=API_URL=http://10.0.2.2:4000` (émulateur Android)
 /// ou `--dart-define=API_URL=http://192.168.x.x:4000` (appareil physique).
 class ApiConfig {
+  /// En release (stores) : API de production par défaut, pour qu'un build
+  /// oublié sans --dart-define ne pointe jamais vers localhost.
   static const String baseUrl = String.fromEnvironment(
     'API_URL',
-    defaultValue: 'http://localhost:4000',
+    defaultValue: bool.fromEnvironment('dart.vm.product')
+        ? 'https://api.kongoimmo.cd'
+        : 'http://localhost:4000',
   );
+
+  /// Site web public (politique de confidentialité, suppression de compte).
+  /// `--dart-define=WEB_URL=https://kongoimmo.cd`
+  static const String webUrl = String.fromEnvironment(
+    'WEB_URL',
+    defaultValue: 'https://kongoimmo.cd',
+  );
+
+  static String get privacyUrl => '$webUrl/confidentialite';
 }

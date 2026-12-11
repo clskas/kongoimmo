@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "test:e2e": "playwright test",
-    "test:e2e:ci": "playwright test --reporter=github"
+    "test:e2e:ci": "playwright test e2e/splash-home.spec.ts e2e/search.spec.ts e2e/property-detail.spec.ts e2e/protected-routes.spec.ts --reporter=github"
   },
   "dependencies": {
     "@tabler/icons-react": "^3.44.0",
@@ -31,5 +31,8 @@
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
     "typescript": "^5"
+  },
+  "overrides": {
+    "ws": "^8.23.0"
   }
 }

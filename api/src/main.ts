@@ -24,6 +24,10 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  // Derrière Caddy / Nginx / IIS : faire confiance uniquement aux proxys du réseau privé
+  // pour X-Forwarded-For (IP client réelle pour le rate-limit et les logs).
+  app.set('trust proxy', process.env.TRUST_PROXY || 'loopback, linklocal, uniquelocal');
+
   const corsOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000')
     .split(',')
     .map((o) => o.trim())

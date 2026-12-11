@@ -1,0 +1,11 @@
+# Contexte = racine du dépôt : n'envoyer que le web et la documentation utilisateur.
+*
+!web/
+!docs/utilisateur/
+web/node_modules
+web/.next
+web/.env*
+web/test-results
+web/playwright-report
+web/*.log
+web/tsconfig.tsbuildinfo

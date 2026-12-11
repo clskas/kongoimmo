@@ -1,0 +1,92 @@
+# KongoImmo — production sur Hetzner Cloud (Ubuntu 24.04 + Docker).
+# Lancé par scripts/deploy.sh avec COMPOSE_FILE=deploy/hetzner/docker-compose.yml
+#
+#  Internet ──443──► Caddy (TLS Let's Encrypt auto) ──► api:4000 (REST + Socket.IO)
+#                                                   └─► web:3000 (optionnel, profil "web")
+#  PostgreSQL/PostGIS n'est JAMAIS exposé : réseau Docker interne uniquement.
+name: kongoimmo
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-kongoimmo}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-kongoimmo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    shm_size: 256mb
+    networks: [backend]
+
+  api:
+    image: ${IMAGE_PREFIX}/kongoimmo-api:${KONGOIMMO_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: [../../.env]
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-kongoimmo}
+      BACKUPS_DIR: /app/backups
+    volumes:
+      - uploads:/app/uploads      # photos / vidéos des annonces
+      - backups:/app/backups      # dumps avant chaque migration
+    # Pas de "ports:" — seul Caddy est joignable depuis Internet.
+    # Healthcheck local pour scripts/deploy.sh : 127.0.0.1 uniquement.
+    ports:
+      - "127.0.0.1:${API_PORT:-4000}:4000"
+    logging: &logging
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    networks: [backend, edge]
+
+  web:
+    profiles: ["web"]
+    image: ${IMAGE_PREFIX}/kongoimmo-web:${KONGOIMMO_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    logging: *logging
+    networks: [edge]
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+      WEB_DOMAIN: ${WEB_DOMAIN:-}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+    networks: [edge]
+
+volumes:
+  pgdata:
+  uploads:
+  backups:
+  caddy_data:
+  caddy_config:
+
+networks:
+  backend:
+    internal: true   # pas d'accès Internet sortant pour Postgres
+  edge:

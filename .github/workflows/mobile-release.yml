@@ -1,0 +1,241 @@
+# Publication mobile automatique sur les stores.
+#
+# Appelé par ci.yml sur push `main` quand `mobile/` a changé ET que tout est vert
+# (tests API/web/E2E/mobile, sécurité, images, déploiement backend réussi).
+# Lançable aussi à la main : Actions → Mobile release → Run workflow.
+#
+#  Android : AAB signé → Google Play, piste « production » (déploiement progressif réglable)
+#  iOS     : build + signature + envoi App Store Connect + soumission à la review Apple via
+#            Codemagic (pas de Mac nécessaire) ; publication automatique après approbation.
+#
+# Numéros de version (aucune action manuelle) :
+#   versionName = MAJEUR.MINEUR de mobile/pubspec.yaml + n° d'exécution CI  (ex. 1.0.57)
+#   versionCode = minutes depuis 1970 (toujours croissant, quel que soit le déclencheur)
+#
+# Environnement GitHub « mobile-release » (SANS reviewers, sinon la publication attend une approbation) :
+#   Secrets  : ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
+#              PLAY_SERVICE_ACCOUNT_JSON, CODEMAGIC_API_TOKEN
+#   Variables: CODEMAGIC_APP_ID, PLAY_ROLLOUT (fraction 0.1…1, défaut 1 = 100 %)
+# Variables de dépôt : PRODUCTION_API_URL, PUBLIC_WEB_URL
+# Une plateforme non configurée est ignorée (notice) sans faire échouer le pipeline.
+name: Mobile release
+
+on:
+  workflow_call:
+    inputs:
+      run_number:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      android:
+        description: Publier sur Google Play
+        type: boolean
+        default: true
+      ios:
+        description: Soumettre sur l'App Store
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-release
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: "3.32.6"
+
+jobs:
+  config:
+    name: Configuration
+    runs-on: ubuntu-24.04
+    environment: mobile-release
+    outputs:
+      version_name: ${{ steps.v.outputs.name }}
+      version_code: ${{ steps.v.outputs.code }}
+      android: ${{ steps.c.outputs.android }}
+      play: ${{ steps.c.outputs.play }}
+      ios: ${{ steps.c.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        env:
+          RUN_NUMBER: ${{ inputs.run_number || github.run_number }}
+        run: |
+          base=$(grep -E '^version:' mobile/pubspec.yaml | sed -E 's/version: *([0-9]+)\.([0-9]+).*/\1.\2/')
+          name="${base}.${RUN_NUMBER}"
+          code=$(( $(date +%s) / 60 ))
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "### KongoImmo mobile ${name} (build ${code})" >> "$GITHUB_STEP_SUMMARY"
+      - name: Plateformes configurées
+        id: c
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          CM_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+          CM_APP: ${{ vars.CODEMAGIC_APP_ID }}
+          WANT_ANDROID: ${{ github.event_name != 'workflow_dispatch' || inputs.android }}
+          WANT_IOS: ${{ github.event_name != 'workflow_dispatch' || inputs.ios }}
+        run: |
+          a=false; p=false; i=false
+          if [ "$WANT_ANDROID" = "true" ]; then
+            if [ -n "$KEYSTORE" ]; then a=true; else echo "::notice::Android ignoré : ANDROID_KEYSTORE_BASE64 absent"; fi
+            if [ -n "$PLAY" ]; then p=true; else echo "::notice::Envoi Google Play ignoré : PLAY_SERVICE_ACCOUNT_JSON absent (AAB en artefact)"; fi
+          fi
+          if [ "$WANT_IOS" = "true" ]; then
+            if [ -n "$CM_TOKEN" ] && [ -n "$CM_APP" ]; then i=true; else echo "::notice::iOS ignoré : CODEMAGIC_API_TOKEN / CODEMAGIC_APP_ID absents"; fi
+          fi
+          { echo "android=$a"; echo "play=$p"; echo "ios=$i"; } >> "$GITHUB_OUTPUT"
+          {
+            echo "| Plateforme | Publication |"
+            echo "|---|---|"
+            echo "| Android (build signé) | $a |"
+            echo "| Google Play production | $p |"
+            echo "| App Store (Codemagic) | $i |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android:
+    name: Android → Google Play production
+    needs: config
+    if: needs.config.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: mobile-release
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+
+      - name: Clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          cat > android/key.properties <<EOF
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=$RUNNER_TEMP/upload.jks
+          EOF
+
+      - name: Build AAB
+        run: |
+          flutter build appbundle --release \
+            --build-name="${{ needs.config.outputs.version_name }}" \
+            --build-number="${{ needs.config.outputs.version_code }}" \
+            --dart-define=API_URL="${{ vars.PRODUCTION_API_URL || 'https://api.kongoimmo.cd' }}" \
+            --dart-define=WEB_URL="${{ vars.PUBLIC_WEB_URL || 'https://kongoimmo.cd' }}" \
+            --obfuscate --split-debug-info=build/symbols
+
+      - name: Nettoyer la clé
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" android/key.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-aab-${{ needs.config.outputs.version_name }}
+          path: |
+            mobile/build/app/outputs/bundle/release/app-release.aab
+            mobile/build/symbols/
+          retention-days: 90
+
+      - name: Notes de version
+        if: needs.config.outputs.play == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/whatsnew"
+          # Fichier éditable : mobile/store/whatsnew-fr-FR.txt (max 500 caractères)
+          if [ -f store/whatsnew-fr-FR.txt ]; then
+            head -c 500 store/whatsnew-fr-FR.txt > "$RUNNER_TEMP/whatsnew/whatsnew-fr-FR"
+          else
+            echo "Améliorations et corrections." > "$RUNNER_TEMP/whatsnew/whatsnew-fr-FR"
+          fi
+
+      - name: Rollout
+        id: rollout
+        if: needs.config.outputs.play == 'true'
+        env:
+          FRACTION: ${{ vars.PLAY_ROLLOUT || '1' }}
+        run: |
+          if awk "BEGIN{exit !($FRACTION < 1)}"; then
+            { echo "status=inProgress"; echo "fraction=$FRACTION"; } >> "$GITHUB_OUTPUT"
+          else
+            { echo "status=completed"; echo "fraction="; } >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publier sur Google Play (production)
+        if: needs.config.outputs.play == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.afrisoft.kongoimmo
+          releaseFiles: mobile/build/app/outputs/bundle/release/app-release.aab
+          releaseName: ${{ needs.config.outputs.version_name }}
+          track: production
+          status: ${{ steps.rollout.outputs.status }}
+          userFraction: ${{ steps.rollout.outputs.fraction }}
+          whatsNewDirectory: ${{ runner.temp }}/whatsnew
+
+      - name: Résumé
+        if: needs.config.outputs.play == 'true'
+        run: |
+          echo "✅ Google Play production : ${{ needs.config.outputs.version_name }} (${{ steps.rollout.outputs.status }} ${{ steps.rollout.outputs.fraction }})" >> "$GITHUB_STEP_SUMMARY"
+
+  ios:
+    name: iOS → App Store (Codemagic)
+    needs: config
+    if: needs.config.outputs.ios == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    environment: mobile-release
+    steps:
+      - name: Lancer le build Codemagic (ios-release)
+        id: start
+        env:
+          CM_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+          CM_APP: ${{ vars.CODEMAGIC_APP_ID }}
+          BUILD_NAME: ${{ needs.config.outputs.version_name }}
+        run: |
+          body=$(jq -n --arg app "$CM_APP" --arg ref "$GITHUB_SHA" --arg name "$BUILD_NAME" \
+            '{appId:$app, workflowId:"ios-release", branch:"main",
+              environment:{variables:{BUILD_NAME:$name, GIT_COMMIT:$ref}}}')
+          resp=$(curl -fsS -X POST https://api.codemagic.io/builds \
+            -H "x-auth-token: $CM_TOKEN" -H "Content-Type: application/json" -d "$body")
+          id=$(echo "$resp" | jq -r '.buildId')
+          [ -n "$id" ] && [ "$id" != "null" ] || { echo "::error::Réponse Codemagic inattendue : $resp"; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Build Codemagic : https://codemagic.io/app/$CM_APP/build/$id" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attendre la fin (build, signature, envoi, soumission)
+        env:
+          CM_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+          BUILD_ID: ${{ steps.start.outputs.id }}
+        run: |
+          for _ in $(seq 1 110); do
+            status=$(curl -fsS "https://api.codemagic.io/builds/$BUILD_ID" -H "x-auth-token: $CM_TOKEN" | jq -r '.build.status')
+            echo "Codemagic : $status"
+            case "$status" in
+              finished) echo "✅ App Store : build soumis à la review Apple (publication automatique après approbation)" >> "$GITHUB_STEP_SUMMARY"; exit 0 ;;
+              failed|canceled|timeout|skipped) echo "::error::Build Codemagic $status"; exit 1 ;;
+            esac
+            sleep 60
+          done
+          echo "::error::Délai dépassé"; exit 1

@@ -1,19 +1,16 @@
-import { Injectable, CanActivate, ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
-import type { AuthUser } from './auth.guard';
-import { verifyToken } from './jwt';
+import { Injectable, CanActivate, ExecutionContext, ForbiddenException, Optional } from '@nestjs/common';
+import { AuthGuard } from './auth.guard';
+import { DatabaseService } from '../database/database.service';
 
 @Injectable()
 export class AdminGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
+  constructor(@Optional() private db?: DatabaseService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
+    // Utilisé seul (sans AuthGuard) : on applique la même vérification (token + statut en base).
     if (!request.user) {
-      const header = request.headers.authorization;
-      if (!header?.startsWith('Bearer ')) throw new UnauthorizedException('Non authentifié');
-      try {
-        request.user = verifyToken(header.slice(7)) as AuthUser;
-      } catch {
-        throw new UnauthorizedException('Token invalide');
-      }
+      await new AuthGuard(this.db).canActivate(context);
     }
     if (request.user?.role !== 'admin') {
       throw new ForbiddenException('Accès administrateur requis');

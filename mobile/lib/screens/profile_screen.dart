@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../config/api_config.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_client.dart';
 import '../theme/app_colors.dart';
@@ -72,6 +74,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     }
     setState(() => _saving = false);
+  }
+
+  Future<void> _deleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer mon compte'),
+        content: const Text(
+          'Vos données personnelles seront effacées et vos annonces retirées. '
+          'Les paiements et contrats déjà conclus sont conservés de façon anonyme.\n\n'
+          'Cette action est définitive.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.alert),
+            child: const Text('Supprimer définitivement'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final auth = context.read<AuthProvider>();
+    try {
+      await _api.deleteAccount();
+      await auth.logoutAndClearPin();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (_) => false,
+      );
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: AppColors.alert),
+        );
+      }
+    }
   }
 
   @override
@@ -208,6 +249,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               child: Text(_saving ? 'Enregistrement...' : 'Enregistrer'),
             ),
+          ),
+          const SizedBox(height: 24),
+          const Divider(),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: const Text('Politique de confidentialité', style: TextStyle(fontSize: 13)),
+            onTap: () => launchUrl(Uri.parse(ApiConfig.privacyUrl), mode: LaunchMode.externalApplication),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.delete_forever_outlined, color: AppColors.alert),
+            title: const Text('Supprimer mon compte',
+                style: TextStyle(fontSize: 13, color: AppColors.alert, fontWeight: FontWeight.w600)),
+            onTap: _deleteAccount,
           ),
         ],
       ),

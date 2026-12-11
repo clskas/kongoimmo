@@ -1,0 +1,8 @@
+# Copier en android/key.properties (ignoré par git) après avoir créé la clé d'upload :
+#   keytool -genkey -v -keystore C:/keys/kongoimmo-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+# Sauvegarder le .jks + mots de passe dans un coffre (perte = plus de mises à jour possibles
+# sans passer par la réinitialisation de clé Play App Signing).
+storePassword=
+keyPassword=
+keyAlias=upload
+storeFile=C:/keys/kongoimmo-upload.jks

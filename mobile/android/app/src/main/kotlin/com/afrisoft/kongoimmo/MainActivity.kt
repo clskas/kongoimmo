@@ -1,4 +1,4 @@
-package com.example.kongoimmo
+package com.afrisoft.kongoimmo
 
 import io.flutter.embedding.android.FlutterActivity
 
