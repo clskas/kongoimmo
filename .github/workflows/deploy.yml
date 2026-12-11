@@ -69,12 +69,12 @@ jobs:
           # ghcr.io exige un nom en minuscules
           echo "IMAGE_PREFIX=${IMAGE_PREFIX,,}" >> "$GITHUB_ENV"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.cfg.outputs.enabled == 'true'
 
       - name: Déployer (backup → migrations → redémarrage → health check, rollback auto si KO)
         if: steps.cfg.outputs.enabled == 'true'
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
@@ -105,7 +105,7 @@ jobs:
 
       - name: Rollback (smoke KO)
         if: failure() && steps.smoke.outcome == 'failure'
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
