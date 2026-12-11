@@ -1,16 +1,19 @@
-# Codemagic CI — builds iOS (sans Mac) et Android pour les stores.
-# 1. Connecter le dépôt sur https://codemagic.io (plan gratuit : 500 min macOS/mois)
-# 2. Teams → Integrations → App Store Connect : ajouter une clé API (nom « KongoImmo ASC »)
-# 3. Code signing identities : importer la clé d'upload Android (référence « kongoimmo_upload »)
-#    et laisser Codemagic générer certificat + profil iOS (bundle com.afrisoft.kongoimmo)
-# 4. Environment variables, groupe « kongoimmo_prod » : API_URL, WEB_URL
-# 5. Lancer le workflow : l'IPA part sur TestFlight, l'AAB sur la piste « internal » de Play.
+# Codemagic — build, signature et publication iOS sans Mac.
+# Déclenché automatiquement par GitHub Actions (.github/workflows/mobile-release.yml) quand tous
+# les tests sont verts sur main ; Android est publié directement depuis GitHub Actions.
+#
+# Configuration (une fois) :
+# 1. https://codemagic.io : ajouter le dépôt → noter l'App ID (variable GitHub CODEMAGIC_APP_ID)
+#    et créer un jeton API (Teams → Personal account → Integrations → Codemagic API → secret CODEMAGIC_API_TOKEN)
+# 2. Teams → Integrations → App Store Connect : clé API App Store Connect (rôle App Manager), nom « KongoImmo ASC »
+# 3. Code signing identities : laisser Codemagic générer certificat + profil App Store pour com.afrisoft.kongoimmo
+# 4. Environment variables, groupe « kongoimmo_prod » : API_URL, WEB_URL, APP_STORE_APPLE_ID (identifiant Apple de l'app)
 
 workflows:
   ios-release:
-    name: iOS — TestFlight
+    name: iOS — App Store
     working_directory: mobile
-    max_build_duration: 60
+    max_build_duration: 90
     instance_type: mac_mini_m2
     integrations:
       app_store_connect: KongoImmo ASC
@@ -25,13 +28,17 @@ workflows:
     scripts:
       - name: Dépendances
         script: flutter pub get
+      - name: Tests
+        script: flutter test
       - name: Signature Xcode
         script: xcode-project use-profiles
       - name: Build IPA
         script: |
+          BUILD_NUMBER=$(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0) + 1))
           flutter build ipa --release \
-            --build-number=$(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0) + 1)) \
-            --dart-define=API_URL=$API_URL --dart-define=WEB_URL=$WEB_URL \
+            --build-name="${BUILD_NAME:-1.0.0}" \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define=API_URL="$API_URL" --dart-define=WEB_URL="$WEB_URL" \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:
       - build/ios/ipa/*.ipa
@@ -39,36 +46,6 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
-
-  android-release:
-    name: Android — Play (internal)
-    working_directory: mobile
-    max_build_duration: 45
-    instance_type: linux_x2
-    environment:
-      flutter: 3.32.6
-      groups: [kongoimmo_prod, google_play]   # google_play : GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
-      android_signing: [kongoimmo_upload]
-    scripts:
-      - name: Dépendances
-        script: flutter pub get
-      - name: key.properties depuis la clé importée
-        script: |
-          cat > android/key.properties <<EOF
-          storePassword=$CM_KEYSTORE_PASSWORD
-          keyPassword=$CM_KEY_PASSWORD
-          keyAlias=$CM_KEY_ALIAS
-          storeFile=$CM_KEYSTORE_PATH
-          EOF
-      - name: Build AAB
-        script: |
-          flutter build appbundle --release \
-            --build-number=$BUILD_NUMBER \
-            --dart-define=API_URL=$API_URL --dart-define=WEB_URL=$WEB_URL
-    artifacts:
-      - build/app/outputs/bundle/release/*.aab
-    publishing:
-      google_play:
-        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
-        track: internal
-        submit_as_draft: true
+        # Soumission automatique à la review Apple, puis mise en ligne dès l'approbation
+        submit_to_app_store: true
+        release_type: AFTER_APPROVAL

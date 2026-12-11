@@ -5,7 +5,7 @@
 | [`ci.yml`](../.github/workflows/ci.yml) | PR et push `main` / `develop` | Tests, sécurité, images, déploiement |
 | [`deploy.yml`](../.github/workflows/deploy.yml) | appelé par `ci.yml`, ou manuel | Déploiement + smoke + rollback |
 | [`security.yml`](../.github/workflows/security.yml) | PR, push `main`, chaque lundi | CodeQL + rapport Trivy complet |
-| [`mobile-release.yml`](../.github/workflows/mobile-release.yml) | tag `mobile-v*` ou manuel | AAB signé (+ Play interne), contrôle iOS |
+| [`mobile-release.yml`](../.github/workflows/mobile-release.yml) | appelé par `ci.yml` (push `main`, `mobile/` modifié) ou manuel | Google Play **production** + App Store (via Codemagic) |
 | [`deploy-smarterasp.yml`](../.github/workflows/deploy-smarterasp.yml) | push `main` si `SMARTERASP_DEPLOY=true` | Ancien hébergement web (FTP) |
 | [`dependabot.yml`](../.github/dependabot.yml) | chaque lundi | Mises à jour groupées npm / pub / actions / Docker |
 
@@ -25,7 +25,8 @@ flowchart LR
 
   PUSH[Push develop / main] --> TESTS[Tous les tests] --> PUB[Images GHCR + SBOM + provenance + scan]
   PUB -->|develop| STG[Deploy staging] --> SM1[Smoke]
-  PUB -->|main| APPROVE{{Approbation}} --> PROD[Deploy production] --> SM2[Smoke] -->|KO| RB[Rollback auto]
+  PUB -->|main| PROD[Deploy production] --> SM2[Smoke] -->|KO| RB[Rollback auto]
+  SM2 -->|OK et mobile/ modifié| STORES[Google Play production + App Store review]
 ```
 
 ### Pourquoi c'est robuste
@@ -59,9 +60,12 @@ Settings → Environments :
 
 | Environnement | Secrets | Variables | Protection |
 |---------------|---------|-----------|------------|
-| `production` | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`, `SMOKE_PHONE` (optionnel) | `API_URL` = `https://api.kongoimmo.cd`, `DEPLOY_COMPOSE_FILE` = `deploy/hetzner/docker-compose.yml` | Required reviewers (vous) · branche `main` uniquement |
+| `production` | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`, `SMOKE_PHONE` (optionnel) | `API_URL` = `https://api.kongoimmo.cd`, `DEPLOY_COMPOSE_FILE` = `deploy/hetzner/docker-compose.yml` | Branche `main` uniquement · **pas** de reviewers (déploiement automatique) |
 | `staging` | mêmes noms | `API_URL`, `DEPLOY_COMPOSE_FILE` | branche `develop` |
-| `mobile-release` | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON` (optionnel) | — | Required reviewers |
+| `mobile-release` | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`, `CODEMAGIC_API_TOKEN` | `CODEMAGIC_APP_ID`, `PLAY_ROLLOUT` (optionnel, ex. `0.2` = 20 %) | Branche `main` uniquement · **pas** de reviewers |
+
+> Pour réintroduire une validation humaine plus tard, il suffit d'ajouter des « Required reviewers »
+> à l'environnement `production` et/ou `mobile-release` : le pipeline attendra l'approbation.
 
 Variables de dépôt (Settings → Variables → Actions) :
 - `PRODUCTION_API_URL`, `STAGING_API_URL` : URL de l'API intégrée au build de l'image web et de l'app mobile
@@ -81,8 +85,32 @@ Rien à faire : chaque déploiement transmet au serveur un jeton GitHub temporai
 
 | Besoin | Comment |
 |--------|---------|
-| Publier en production | Fusionner une PR dans `main` → approuver le déploiement dans l'onglet Actions |
+| Publier en production | Fusionner une PR dans `main` : si tout est vert, backend déployé automatiquement, puis apps publiées sur les stores si `mobile/` a changé |
+| Notes de version des stores | Éditer `mobile/store/whatsnew-fr-FR.txt` dans la même PR |
+| Changer de version majeure/mineure | `version:` dans `mobile/pubspec.yaml` (le dernier chiffre est automatique) |
+| Republier les apps sans changement | Actions → **Mobile release** → Run workflow |
 | Redéployer / revenir à une version | Actions → **Deploy** → Run workflow → environnement + tag (SHA) |
 | Rollback immédiat sur le serveur | `bash scripts/deploy.sh --rollback` |
-| Sortir une version mobile | `git tag mobile-v1.0.0 && git push origin mobile-v1.0.0` |
 | Accepter temporairement une vulnérabilité | Ajouter l'ID dans `.trivyignore` avec `exp:AAAA-MM-JJ` et une justification |
+
+## Publication automatique sur les stores
+
+Sur push `main`, si `mobile/` a changé et que **tout** est vert (tests, sécurité, images, déploiement backend
+et smoke test) :
+
+| Store | Ce qui se passe | Mise en ligne |
+|-------|-----------------|---------------|
+| Google Play | AAB signé envoyé sur la piste **production** | Immédiate après la vérification automatique Google (quelques heures), 100 % ou progressive selon `PLAY_ROLLOUT` |
+| App Store | Codemagic construit, signe, envoie sur App Store Connect et **soumet à la review** | Automatique dès l'approbation Apple (24–48 h) |
+
+Une plateforme non configurée est ignorée (notice) sans casser le pipeline.
+
+### Prérequis non automatisables (une seule fois)
+Les API des stores ne permettent pas de créer une app : la **première version** se publie à la main
+(voir [MOBILE-STORES.md](MOBILE-STORES.md)) — fiche, captures, questionnaires (Data safety, classification,
+App Privacy), et pour Google Play un premier AAB importé manuellement. Un compte Play **personnel récent**
+doit en plus passer 14 jours de test fermé avec 12 testeurs avant d'avoir accès à la production.
+Ensuite, chaque mise à jour est 100 % automatique.
+
+Compte de service Google Play : Google Cloud → compte de service + clé JSON → Play Console →
+Utilisateurs et autorisations → inviter l'e-mail du compte de service avec le droit « Publier en production ».

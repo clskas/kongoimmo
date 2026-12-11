@@ -152,8 +152,7 @@ Guide complet : [docs/database/migrations.md](docs/database/migrations.md)
 |-----------|---------------|
 | PR → `main` / `develop` | Tests des seuls projets modifiés (API, web, E2E, mobile), sécurité bloquante, build des images, check agrégé **CI OK** |
 | Push `develop` | Tout → images GHCR → déploiement staging → smoke |
-| Push `main` | Tout → images GHCR → approbation → déploiement production → smoke → rollback auto si KO |
-| Tag `mobile-v*` | AAB Android signé (+ Google Play interne), contrôle de compilation iOS |
+| Push `main` | Tout → images GHCR → déploiement production → smoke → rollback auto si KO → si `mobile/` a changé : Google Play production + App Store |
 | Chaque lundi | CodeQL, rapport Trivy, PR Dependabot groupées |
 
 Configuration (environnements, secrets, protection de branche) : **[docs/CI-CD.md](docs/CI-CD.md)**.

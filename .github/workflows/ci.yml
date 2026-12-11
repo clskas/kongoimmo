@@ -43,6 +43,8 @@ jobs:
       mobile: ${{ steps.filter.outputs.mobile == 'true' || github.event_name != 'pull_request' }}
       workflows: ${{ steps.filter.outputs.workflows == 'true' || github.event_name != 'pull_request' }}
       images: ${{ steps.images.outputs.list }}
+      # Vrai changement mobile (aussi sur push, comparé au commit précédent) → publication stores
+      mobile_changed: ${{ steps.filter.outputs.mobile }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -487,6 +489,23 @@ jobs:
     permissions:
       contents: read
       packages: read
+
+  # ───────────────────────────── Publication stores ─────────────────────────────
+  # Automatique sur main dès que l'app mobile a changé ET que tout est vert :
+  # tests (API, web, E2E, mobile), sécurité, images et déploiement backend réussis.
+  mobile-release:
+    name: Publication stores
+    needs: [changes, mobile, deploy-production]
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.changes.outputs.mobile_changed == 'true' &&
+      needs.mobile.result == 'success' && needs.deploy-production.result == 'success'
+    uses: ./.github/workflows/mobile-release.yml
+    with:
+      run_number: ${{ github.run_number }}
+    secrets: inherit
+    permissions:
+      contents: read
 
   # ───────────────────────────── Check agrégé ─────────────────────────────
   # Seul check à rendre obligatoire : réussit si chaque job a réussi ou a été ignoré
