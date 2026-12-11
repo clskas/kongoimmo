@@ -8,6 +8,6 @@ test.describe('Routes protégées', () => {
     });
     await page.goto('/gestion');
     await expect(page).toHaveURL(/\/login/, { timeout: 10000 });
-    await expect(page.getByText('Connexion OTP')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Recevoir le code OTP/i })).toBeVisible();
   });
 });

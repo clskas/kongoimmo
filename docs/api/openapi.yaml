@@ -382,7 +382,7 @@ paths:
             application/json:
               example:
                 message: Adresse e-mail liée
-                token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                token: "<nouveau jeton JWT>"
                 user: { id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890", phone: "+243900000099", email: "nom@exemple.com", role: seeker }
         "401": { description: Code invalide, expiré ou demandé par un autre compte }
         "409": { description: Identifiant déjà utilisé par un autre compte }
