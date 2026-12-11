@@ -30,9 +30,9 @@ flutter_launcher_icons:
   android: true
   ios: true
   remove_alpha_ios: true   # App Store refuse les icônes avec transparence
-  image_path: assets/images/kongoimmologo.png
-  adaptive_icon_background: "#8B5000"
-  adaptive_icon_foreground: assets/images/kongoimmologo.png
+  image_path: assets/images/app_icon.png
+  adaptive_icon_background: "#16261E"
+  adaptive_icon_foreground: assets/images/app_icon_foreground.png
   min_sdk_android: 21
 
 flutter:
