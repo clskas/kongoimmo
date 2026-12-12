@@ -142,8 +142,8 @@ jobs:
           flutter build appbundle --release \
             --build-name="${{ needs.config.outputs.version_name }}" \
             --build-number="${{ needs.config.outputs.version_code }}" \
-            --dart-define=API_URL="${{ vars.PRODUCTION_API_URL || 'https://api.kongoimmo.cd' }}" \
-            --dart-define=WEB_URL="${{ vars.PUBLIC_WEB_URL || 'https://kongoimmo.cd' }}" \
+            --dart-define=API_URL="${{ vars.PRODUCTION_API_URL || 'https://kongoimmo-api.afri-soft.com' }}" \
+            --dart-define=WEB_URL="${{ vars.PUBLIC_WEB_URL || 'https://kongoimmo.afri-soft.com' }}" \
             --obfuscate --split-debug-info=build/symbols
 
       - name: Nettoyer la clé

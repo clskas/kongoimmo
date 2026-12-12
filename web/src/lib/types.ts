@@ -110,6 +110,16 @@ export interface Conversation {
   created_at: string;
 }
 
+export interface ConversationDetail {
+  id: string;
+  property_id?: string | null;
+  property_title?: string | null;
+  other_user_id?: string | null;
+  other_user_name: string;
+  blocked_by_me: boolean;
+  blocked_me: boolean;
+}
+
 export interface Message {
   id: string;
   conversation_id: string;

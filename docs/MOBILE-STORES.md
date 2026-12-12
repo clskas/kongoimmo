@@ -15,7 +15,7 @@ la première publication.
 - [x] Icônes Android + iOS (sans transparence) générées depuis `assets/images/kongoimmologo.png`
 - [x] **Suppression de compte dans l'app** (Profil → Supprimer mon compte) + page web `/suppression-compte`
 - [x] **Politique de confidentialité** publique : `/confidentialite`
-- [x] URL API de production par défaut en release (`https://api.kongoimmo.cd`, surchargeable par `--dart-define=API_URL=…`)
+- [x] URL API de production par défaut en release (`https://kongoimmo-api.afri-soft.com`, surchargeable par `--dart-define=API_URL=…`)
 - [x] **Publication automatique** : chaque push sur `main` qui modifie `mobile/` et dont tous les tests passent
       publie sur Google Play production et soumet à l'App Store (voir [CI-CD.md](CI-CD.md#publication-automatique-sur-les-stores)).
       Ce guide ne concerne plus que la **première** publication, manuelle.
@@ -35,7 +35,7 @@ la première publication.
 2. Copier `android/key.properties.example` → `android/key.properties` et remplir.
 3. Construire :
    ```powershell
-   cd mobile; flutter build appbundle --release --dart-define=API_URL=https://api.kongoimmo.cd --dart-define=WEB_URL=https://kongoimmo.cd
+   cd mobile; flutter build appbundle --release --dart-define=API_URL=https://kongoimmo-api.afri-soft.com --dart-define=WEB_URL=https://kongoimmo.afri-soft.com
    ```
    (Sur cette machine, si Gradle échoue avec *Unable to establish loopback connection* :
    `$env:JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=C:/tmp/jdk-uds"` avant le build.)
@@ -43,7 +43,7 @@ la première publication.
 5. Fiche : titre (30 car.), description courte (80) / longue (4000) en FR, icône 512×512, bannière 1024×500,
    au moins 2 captures téléphone.
 6. **Data safety** : téléphone, nom, photos/vidéos, messages, historique d'achats (escrow) ; chiffré en transit ;
-   suppression possible → URL `https://kongoimmo.cd/suppression-compte`.
+   suppression possible → URL `https://kongoimmo.afri-soft.com/suppression-compte`.
 7. Classification du contenu (questionnaire IARC), public cible 18+, catégorie *Maison et habitat*,
    déclaration « Application financière » : **oui** (paiements Mobile Money via SerdiPay).
 8. Test interne → test fermé → production (déploiement progressif 10 % → 100 %).
@@ -55,7 +55,7 @@ la première publication.
 3. Codemagic : connecter le dépôt, groupe de variables `kongoimmo_prod` (`API_URL`, `WEB_URL`), lancer `ios-release`.
 4. TestFlight : tester sur iPhone réel (OTP, publication avec photo, messagerie, paiement).
 5. Fiche : captures **6,7"** (1290×2796) et **6,5"** obligatoires, description, mots-clés, URL support,
-   URL confidentialité `https://kongoimmo.cd/confidentialite`.
+   URL confidentialité `https://kongoimmo.afri-soft.com/confidentialite`.
 6. **App Privacy** (étiquettes) : mêmes données que Data safety, « non utilisées pour le suivi ».
 7. **Compte de démonstration pour la review Apple** : la connexion se fait par SMS — fournir un numéro de test
    dont l'OTP est fixe, sinon rejet garanti (guideline 2.1). Voir « Compte de review » ci-dessous.
@@ -73,6 +73,6 @@ review » (Apple) et « Accès à l'application » (Google). **Vider ces variabl
   numériques : sur iOS ils devraient passer par l'**achat intégré Apple** (guideline 3.1.1) ou ne pas être
   vendables dans l'app iOS (gestion uniquement sur le web).
 - Contenu généré par les utilisateurs (annonces, messages, avis) : il faut signaler + bloquer un utilisateur
-  et une modération réactive (guideline 1.2) — signalement et modération admin existent ; ajouter
-  « Bloquer cet utilisateur » dans la messagerie.
+  et une modération réactive (guideline 1.2) — fait : signalement, modération admin, et menu
+  « Bloquer cet utilisateur » / « Signaler » dans chaque conversation (app et site).
 - L'app doit être utilisable sans plantage hors connexion (cache présent).

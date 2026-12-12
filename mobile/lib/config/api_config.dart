@@ -8,15 +8,15 @@ class ApiConfig {
   static const String baseUrl = String.fromEnvironment(
     'API_URL',
     defaultValue: bool.fromEnvironment('dart.vm.product')
-        ? 'https://api.kongoimmo.cd'
+        ? 'https://kongoimmo-api.afri-soft.com'
         : 'http://localhost:4000',
   );
 
   /// Site web public (politique de confidentialité, suppression de compte).
-  /// `--dart-define=WEB_URL=https://kongoimmo.cd`
+  /// `--dart-define=WEB_URL=https://kongoimmo.afri-soft.com`
   static const String webUrl = String.fromEnvironment(
     'WEB_URL',
-    defaultValue: 'https://kongoimmo.cd',
+    defaultValue: 'https://kongoimmo.afri-soft.com',
   );
 
   static String get privacyUrl => '$webUrl/confidentialite';
