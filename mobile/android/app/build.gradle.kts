@@ -33,7 +33,8 @@ android {
     defaultConfig {
         // Identifiant définitif sur Google Play : NE PLUS LE CHANGER après la 1re publication.
         applicationId = "com.afrisoft.kongoimmo"
-        minSdk = flutter.minSdkVersion
+        // 24 = Android 7.0 : minimum exigé par la protection automatique de Google Play.
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
