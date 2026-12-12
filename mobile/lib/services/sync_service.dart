@@ -24,7 +24,8 @@ class SyncService {
           final body = action['body'] as String;
           final res = await http
               .post(
-                Uri.parse('${ApiConfig.baseUrl}/conversations/$convId/messages'),
+                Uri.parse(
+                    '${ApiConfig.baseUrl}/conversations/$convId/messages'),
                 headers: {
                   'Content-Type': 'application/json',
                   'Authorization': 'Bearer $token',
@@ -36,6 +37,8 @@ class SyncService {
             flushed++;
             continue;
           }
+          // Refus définitif (ex. 403 utilisateur bloqué, 404 conversation supprimée) : on abandonne.
+          if (res.statusCode == 403 || res.statusCode == 404) continue;
         }
         remaining.add(action);
       } catch (_) {

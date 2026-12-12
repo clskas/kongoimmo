@@ -11,6 +11,7 @@ import type {
   EscrowTransaction,
   ExchangeRate,
   Message,
+  ConversationDetail,
   MonthlyPropertyStat,
   OwnerDashboard,
   Property,
@@ -227,6 +228,27 @@ export function sendMessage(token: string, conversationId: string, body: string)
 
 export function deleteMessage(token: string, conversationId: string, messageId: string): Promise<void> {
   return fetchJson<void>(`/conversations/${conversationId}/messages/${messageId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function getConversation(token: string, id: string): Promise<ConversationDetail> {
+  return fetchJson<ConversationDetail>(`/conversations/${id}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function blockUser(token: string, userId: string): Promise<void> {
+  return fetchJson<void>("/blocks", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ userId }),
+  });
+}
+
+export function unblockUser(token: string, userId: string): Promise<void> {
+  return fetchJson<void>(`/blocks/${userId}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
   });

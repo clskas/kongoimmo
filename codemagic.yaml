@@ -7,7 +7,7 @@
 #    et créer un jeton API (Teams → Personal account → Integrations → Codemagic API → secret CODEMAGIC_API_TOKEN)
 # 2. Teams → Integrations → App Store Connect : clé API App Store Connect (rôle App Manager), nom « KongoImmo ASC »
 # 3. Code signing identities : laisser Codemagic générer certificat + profil App Store pour com.afrisoft.kongoimmo
-# 4. Environment variables, groupe « kongoimmo_prod » : API_URL, WEB_URL, APP_STORE_APPLE_ID (identifiant Apple de l'app)
+# 4. Environment variables, groupe « kongoimmo_prod » : API_URL, WEB_URL (https://kongoimmo-api.afri-soft.com, https://kongoimmo.afri-soft.com), APP_STORE_APPLE_ID (identifiant Apple de l'app)
 
 workflows:
   ios-release:

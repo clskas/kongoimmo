@@ -67,7 +67,7 @@ Settings → Environments :
 
 | Environnement | Secrets | Variables | Protection |
 |---------------|---------|-----------|------------|
-| `production` | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`, `SMOKE_PHONE` (optionnel) | `API_URL` = `https://api.kongoimmo.cd`, `DEPLOY_COMPOSE_FILE` = `deploy/hetzner/docker-compose.yml` | Branche `main` uniquement · **pas** de reviewers (déploiement automatique) |
+| `production` | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`, `SMOKE_PHONE` (optionnel) | `API_URL` = `https://kongoimmo-api.afri-soft.com`, `DEPLOY_COMPOSE_FILE` = `deploy/afrisoft-apps/compose.yml` | Branche `main` uniquement · **pas** de reviewers (déploiement automatique) |
 | `staging` | mêmes noms | `API_URL`, `DEPLOY_COMPOSE_FILE` | branche `develop` |
 | `mobile-release` | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`, `CODEMAGIC_API_TOKEN` | `CODEMAGIC_APP_ID`, `PLAY_ROLLOUT` (optionnel, ex. `0.2` = 20 %) | Branche `main` uniquement · **pas** de reviewers |
 

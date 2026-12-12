@@ -179,6 +179,9 @@ class ApiClient {
             body: jsonEncode({'body': body}))
           .timeout(const Duration(seconds: 15));
       return _handleResponse(res, (data) => data as Map<String, dynamic>);
+    } on ApiException {
+      // Refus du serveur (ex. utilisateur bloqué) : ne pas mettre en file hors ligne.
+      rethrow;
     } catch (_) {
       await OfflineCache.enqueue({
         'type': 'send_message',
@@ -193,6 +196,28 @@ class ApiClient {
         'created_at': DateTime.now().toIso8601String(),
       };
     }
+  }
+
+  /// Interlocuteur et état du blocage d'une conversation.
+  Future<Map<String, dynamic>> getConversation(String conversationId) async {
+    final res = await _client
+        .get(_uri('/conversations/$conversationId'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(res, (data) => data as Map<String, dynamic>);
+  }
+
+  Future<void> blockUser(String userId) async {
+    final res = await _client
+        .post(_uri('/blocks'), headers: await _headers(auth: true), body: jsonEncode({'userId': userId}))
+        .timeout(const Duration(seconds: 15));
+    await _handleResponse(res, (data) => data);
+  }
+
+  Future<void> unblockUser(String userId) async {
+    final res = await _client
+        .delete(_uri('/blocks/$userId'), headers: await _headers(auth: true))
+        .timeout(const Duration(seconds: 15));
+    await _handleResponse(res, (data) => data);
   }
 
   Future<void> addFavorite(String propertyId) async {

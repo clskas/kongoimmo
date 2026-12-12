@@ -681,6 +681,67 @@ paths:
       responses:
         "201":
           description: Message envoyé
+        "403":
+          description: L'un des deux utilisateurs a bloqué l'autre
+
+  /conversations/{id}:
+    get:
+      tags: [Conversations]
+      summary: Interlocuteur et état du blocage d'une conversation
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: "`other_user_id`, `other_user_name`, `blocked_by_me`, `blocked_me`"
+        "404":
+          description: Conversation introuvable ou non accessible
+
+  /blocks:
+    get:
+      tags: [Conversations]
+      summary: Utilisateurs que j'ai bloqués
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Liste `{ id, name, created_at }`
+    post:
+      tags: [Conversations]
+      summary: Bloquer un utilisateur (plus aucun message ni nouvelle conversation entre les deux)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            example:
+              userId: 00000000-0000-4000-8000-000000000000
+      responses:
+        "200":
+          description: Utilisateur bloqué (idempotent)
+        "400":
+          description: userId invalide, ou soi-même
+        "404":
+          description: Utilisateur introuvable
+
+  /blocks/{userId}:
+    delete:
+      tags: [Conversations]
+      summary: Débloquer un utilisateur
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Utilisateur débloqué
 
   /escrow/transactions:
     get:
