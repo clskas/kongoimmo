@@ -18,7 +18,8 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.afrisoft.kongoimmo"
-    compileSdk = flutter.compileSdkVersion
+    // 36 = Android 16 : cible minimale exigée par Google Play.
+    compileSdk = 36
     ndkVersion = "27.0.12077973"
 
     compileOptions {
@@ -35,7 +36,7 @@ android {
         applicationId = "com.afrisoft.kongoimmo"
         // 24 = Android 7.0 : minimum exigé par la protection automatique de Google Play.
         minSdk = 24
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
