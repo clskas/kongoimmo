@@ -19,6 +19,10 @@ export type SerdipayInitiateResult = {
   provider: 'serdipay' | 'mock';
 };
 
+function isProduction(): boolean {
+  return process.env.NODE_ENV === 'production';
+}
+
 @Injectable()
 export class SerdipayService {
   private readonly logger = new Logger(SerdipayService.name);
@@ -27,41 +31,16 @@ export class SerdipayService {
   isMock(): boolean {
     if (process.env.SERDIPAY_MOCK === 'true') return true;
     if (process.env.SERDIPAY_MOCK === 'false') return false;
+    // Production : jamais de simulation implicite (un paiement simulé est « réussi » sans payer).
+    if (isProduction()) return false;
     return !process.env.SERDIPAY_CLIENT_ID || !process.env.SERDIPAY_CLIENT_SECRET;
   }
 
   getWebhookSecret(): string {
-    return process.env.SERDIPAY_WEBHOOK_SECRET || process.env.SERDIPAY_CLIENT_SECRET || 'serdipay-dev-secret';
-  }
-
-  async sendOtp(phone: string, code: string): Promise<{ sent: boolean; mock: boolean }> {
-    if (this.isMock() || !process.env.SERDIPAY_SMS_PATH) {
-      this.logger.log(`[OTP MOCK] ${phone} → ${code}`);
-      return { sent: true, mock: true };
-    }
-
-    const base = process.env.SERDIPAY_BASE_URL;
-    const path = process.env.SERDIPAY_SMS_PATH || '/sms/send';
-    try {
-      const res = await fetch(`${base}${path}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${await this.getAccessToken()}`,
-        },
-        body: JSON.stringify({ phone, message: `KongoImmo code: ${code}` }),
-      });
-      if (!res.ok) {
-        this.logger.warn(`SerdiPay SMS failed (${res.status}), falling back to mock log`);
-        this.logger.log(`[OTP FALLBACK] ${phone} → ${code}`);
-        return { sent: true, mock: true };
-      }
-      return { sent: true, mock: false };
-    } catch (e) {
-      this.logger.warn(`SerdiPay SMS error: ${(e as Error).message}`);
-      this.logger.log(`[OTP FALLBACK] ${phone} → ${code}`);
-      return { sent: true, mock: true };
-    }
+    const secret = process.env.SERDIPAY_WEBHOOK_SECRET || process.env.SERDIPAY_CLIENT_SECRET;
+    if (secret) return secret;
+    // Production sans secret : aucun webhook accepté (sinon signature devinable).
+    return isProduction() ? '' : 'serdipay-dev-secret';
   }
 
   async initiatePayment(input: SerdipayInitiateInput): Promise<SerdipayInitiateResult> {
@@ -77,6 +56,10 @@ export class SerdipayService {
 
     const base = process.env.SERDIPAY_BASE_URL;
     if (!base) {
+      if (isProduction()) {
+        this.logger.error('SERDIPAY_BASE_URL absent : paiement Mobile Money refusé');
+        return { paymentId, status: 'failed', mock: false, provider: 'serdipay' };
+      }
       this.pending.set(paymentId, { ...input, createdAt: Date.now() });
       return { paymentId, status: 'completed', mock: true, provider: 'mock' };
     }
@@ -114,6 +97,8 @@ export class SerdipayService {
       };
     } catch (e) {
       this.logger.warn(`SerdiPay C2B failed: ${(e as Error).message}`);
+      // Production : une erreur du fournisseur n'est JAMAIS un paiement réussi.
+      if (isProduction()) return { paymentId, status: 'failed', mock: false, provider: 'serdipay' };
       this.pending.set(paymentId, { ...input, createdAt: Date.now() });
       return { paymentId, status: 'completed', mock: true, provider: 'mock' };
     }
@@ -132,6 +117,7 @@ export class SerdipayService {
   verifyWebhookSignature(signature: string | undefined, rawBody: string): boolean {
     if (this.isMock() && (!signature || signature === 'mock')) return true;
     if (!signature) return false;
+    if (!this.getWebhookSecret()) return false;
     // Simple shared-secret header check (HMAC can replace when SerdiPay docs specify algo)
     return signature === this.getWebhookSecret() || signature === `Bearer ${this.getWebhookSecret()}`;
   }

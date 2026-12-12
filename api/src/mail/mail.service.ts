@@ -1,27 +1,47 @@
 import { Injectable, Logger } from '@nestjs/common';
 import nodemailer, { Transporter } from 'nodemailer';
 
+/** Alias DNS → serveur mutualisé dont le certificat TLS est valide (même dispositif que Reserva). */
+const SHARED_SMTP_SERVERS: Record<string, string> = {
+  'mail.afri-soft.com': 'mail5013.site4now.net',
+};
+
+/** Hôte réellement contacté et nom TLS vérifié pour un SMTP_HOST donné. */
+export function smtpTarget(host: string, explicitServername = ''): { host: string; servername: string } {
+  const h = host.trim().toLowerCase().replace(/\.$/, '');
+  const servername = explicitServername.trim() || SHARED_SMTP_SERVERS[h] || h;
+  return { host: servername.endsWith('.site4now.net') ? servername : h, servername };
+}
+
 /**
- * Envoi d'e-mails transactionnels via SMTP (Brevo, Mailjet, Amazon SES, Zoho…).
- * Sans SMTP_HOST, les e-mails sont seulement journalisés (mode mock, dev et tests).
+ * Envoi d'e-mails transactionnels via SMTP : en production, le compte noreply@afri-soft.com
+ * (mail.afri-soft.com:587, STARTTLS), comme Reserva. Tout autre fournisseur SMTP convient.
+ * Sans SMTP_HOST ou sans SMTP_PASS, les e-mails sont seulement journalisés (mode mock, dev et tests).
  */
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
   private transporter: Transporter | null = null;
 
+  /** Sans hôte, ou avec un compte sans mot de passe : rien n'est réellement envoyé. */
   isMock(): boolean {
-    return !process.env.SMTP_HOST;
+    return !process.env.SMTP_HOST || (!!process.env.SMTP_USER && !process.env.SMTP_PASS);
   }
 
   private getTransporter(): Transporter {
     if (!this.transporter) {
       const port = parseInt(process.env.SMTP_PORT || '587', 10);
+      const { host, servername } = smtpTarget(process.env.SMTP_HOST || '', process.env.SMTP_TLS_SERVERNAME);
       this.transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
+        host,
         port,
         secure: port === 465,
+        requireTLS: port !== 465,
         auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+        tls: { servername },
+        connectionTimeout: 30_000,
+        greetingTimeout: 30_000,
+        socketTimeout: 30_000,
       });
     }
     return this.transporter;
@@ -36,7 +56,9 @@ export class MailService {
     const action = purpose === 'link' ? 'lier cette adresse à votre compte' : 'vous connecter';
     try {
       await this.getTransporter().sendMail({
-        from: process.env.MAIL_FROM || 'KongoImmo <no-reply@kongoimmo.cd>',
+        from: process.env.MAIL_FROM || `KongoImmo <${process.env.SMTP_USER || 'noreply@afri-soft.com'}>`,
+        // Enveloppe = compte authentifié : le relais refuse un autre MAIL FROM.
+        ...(process.env.SMTP_USER ? { envelope: { from: process.env.SMTP_USER, to: email } } : {}),
         to: email,
         subject: `${code} est votre code KongoImmo`,
         text:
