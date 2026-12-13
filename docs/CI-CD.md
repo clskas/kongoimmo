@@ -5,7 +5,7 @@
 | [`ci.yml`](../.github/workflows/ci.yml) | PR et push `main` / `develop` | Tests, sécurité, images, déploiement |
 | [`deploy.yml`](../.github/workflows/deploy.yml) | appelé par `ci.yml`, ou manuel | Déploiement + smoke + rollback |
 | [`security.yml`](../.github/workflows/security.yml) | PR, push `main`, chaque lundi | CodeQL + rapport Trivy complet |
-| [`mobile-release.yml`](../.github/workflows/mobile-release.yml) | appelé par `ci.yml` (push `main`, `mobile/` modifié) ou manuel | Google Play (piste `PLAY_TRACK`) + App Store / TestFlight (via Codemagic) |
+| [`mobile-release.yml`](../.github/workflows/mobile-release.yml) | appelé par `ci.yml` (push `main`, `mobile/` modifié) ou manuel | Google Play (piste `PLAY_TRACK`) + TestFlight (runner macOS) |
 | [`deploy-smarterasp.yml`](../.github/workflows/deploy-smarterasp.yml) | push `main` si `SMARTERASP_DEPLOY=true` | Ancien hébergement web (FTP) |
 | [`dependabot.yml`](../.github/dependabot.yml) | chaque lundi | Mises à jour groupées npm / pub / actions / Docker |
 
@@ -69,7 +69,7 @@ Settings → Environments :
 |---------------|---------|-----------|------------|
 | `production` | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`, `SMOKE_PHONE` (optionnel) | `API_URL` = `https://kongoimmo-api.afri-soft.com`, `DEPLOY_COMPOSE_FILE` = `deploy/afrisoft-apps/compose.yml` | Branche `main` uniquement · **pas** de reviewers (déploiement automatique) |
 | `staging` | mêmes noms | `API_URL`, `DEPLOY_COMPOSE_FILE` | branche `develop` |
-| `mobile-release` | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`, `CODEMAGIC_API_TOKEN` | `CODEMAGIC_APP_ID`, `PLAY_ROLLOUT` (optionnel, ex. `0.2` = 20 %) | Branche `main` uniquement · **pas** de reviewers |
+| `mobile-release` | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`, `ASC_KEY_P8`, `ASC_KEY_ID` | `ASC_ISSUER_ID`, `APPLE_TEAM_ID`, `PLAY_TRACK` (défaut `alpha`), `PLAY_ROLLOUT` (optionnel, ex. `0.2` = 20 %) | Branche `main` uniquement · **pas** de reviewers |
 
 > Pour réintroduire une validation humaine plus tard, il suffit d'ajouter des « Required reviewers »
 > à l'environnement `production` et/ou `mobile-release` : le pipeline attendra l'approbation.
@@ -107,8 +107,8 @@ et smoke test) :
 
 | Store | Ce qui se passe | Mise en ligne |
 |-------|-----------------|---------------|
-| Google Play | AAB signé envoyé sur la piste **production** | Immédiate après la vérification automatique Google (quelques heures), 100 % ou progressive selon `PLAY_ROLLOUT` |
-| App Store | Codemagic construit, signe et envoie sur App Store Connect (TestFlight) ; **soumet à la review** quand `submit_to_app_store: true` dans `codemagic.yaml` | Automatique dès l'approbation Apple (24–48 h) |
+| Google Play | AAB signé envoyé sur la piste `PLAY_TRACK` (**alpha** par défaut, `production` ensuite) | Immédiate après la vérification automatique Google (quelques heures), 100 % ou progressive selon `PLAY_ROLLOUT` |
+| App Store | Runner macOS : build, signature cloud (clé API) et envoi sur App Store Connect → **TestFlight** | Soumission à la review depuis App Store Connect, puis 24–48 h |
 
 Une plateforme non configurée est ignorée (notice) sans casser le pipeline.
 
