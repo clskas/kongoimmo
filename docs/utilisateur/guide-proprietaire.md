@@ -53,11 +53,15 @@ Les annonces certifiées reçoivent **plus de contacts** et apparaissent dans le
 
 ## 4. Recevoir les loyers
 
-### Via escrow (recommandé)
+> **Pas encore disponible.** Le paiement sécurisé n'est **pas encore disponible** : l'application mobile n'a pas d'écran de paiement, et l'écran **Paiement sécurisé** du site (`/escrow`) n'est qu'une démonstration, sans argent réel. Pour l'instant, vous encaissez les loyers directement auprès du locataire.
 
-1. Le locataire initie une transaction escrow depuis l'application.
-2. Il paie par Mobile Money — fonds bloqués chez KongoImmo.
-3. Après confirmation des clés par le locataire, vous recevez le montant **moins 2,5 %** de frais plateforme.
+### Via escrow (bientôt)
+
+Quand le paiement sécurisé sera ouvert :
+
+1. Le locataire lancera une transaction escrow depuis l'application.
+2. Il paiera par Mobile Money — fonds bloqués chez KongoImmo.
+3. Après confirmation des clés par le locataire, vous recevrez le montant **moins 2,5 %** de frais plateforme.
 
 ```mermaid
 sequenceDiagram
@@ -71,11 +75,9 @@ sequenceDiagram
   K->>P: Versement loyer (−2,5%)
 ```
 
-> **Phase test :** escrow simulé — utilisez l'écran **Paiement** pour voir le flux.
-
 ### Paiement direct
 
-KongoImmo **déconseille** les paiements cash non tracés. Privilégiez toujours l'escrow pour le premier loyer et la caution.
+C'est le seul mode possible aujourd'hui. KongoImmo **déconseille** les paiements cash non tracés : remettez toujours un reçu signé au locataire. Dès son ouverture, privilégiez l'escrow pour le premier loyer et la caution.
 
 ## 5. Tableau de bord gestion locative
 
