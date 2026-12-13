@@ -13,6 +13,7 @@ import 'conversations_screen.dart';
 import 'notifications_screen.dart';
 import 'property_detail_screen.dart';
 import 'publish_screen.dart';
+import 'favorites_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback? onSearchTap;
@@ -89,7 +90,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PublishScreen()));
                         }),
                         _shortcut(context, '🛡', 'Vérifier un bien', AppColors.info, widget.onVerifyTap ?? () {}),
-                        _shortcut(context, '🔒', 'Paiement sécurisé', AppColors.earth, widget.onPaymentTap ?? () {}),
+                        if (widget.onPaymentTap != null)
+                          _shortcut(context, '🔒', 'Paiement sécurisé', AppColors.earth, widget.onPaymentTap!)
+                        else
+                          _shortcut(context, '❤', 'Mes favoris', AppColors.earth, () {
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen()));
+                          }),
                       ],
                     ),
                     const SizedBox(height: 8),

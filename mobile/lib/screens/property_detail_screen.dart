@@ -311,13 +311,15 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
             ]))),
           ],
           const SizedBox(height: 12),
-          SizedBox(width: double.infinity, child: ElevatedButton(
-            onPressed: auth.isAuthenticated
-                ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EscrowScreen()))
-                : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
-            child: const Text('🔒 Payer le loyer en sécurité'),
-          )),
-          const SizedBox(height: 8),
+          if (ApiConfig.paymentsEnabled) ...[
+            SizedBox(width: double.infinity, child: ElevatedButton(
+              onPressed: auth.isAuthenticated
+                  ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EscrowScreen()))
+                  : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
+              child: const Text('🔒 Payer le loyer en sécurité'),
+            )),
+            const SizedBox(height: 8),
+          ],
           SizedBox(width: double.infinity, child: OutlinedButton(
             onPressed: auth.isAuthenticated ? _contact : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
             child: const Text('💬 Contacter le propriétaire'),

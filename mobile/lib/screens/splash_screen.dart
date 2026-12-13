@@ -93,7 +93,7 @@ class _SplashScreenState extends State<SplashScreen> {
                         color: Colors.white.withValues(alpha: 0.45))),
                 const SizedBox(height: 32),
                 Text(
-                  'Trouvez, vérifiez et payez votre bien immobilier en toute sécurité en RD Congo.',
+                  'Trouvez, vérifiez et visitez votre bien immobilier en toute sécurité en RD Congo.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       fontSize: 12,
