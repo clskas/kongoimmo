@@ -17,7 +17,7 @@ la première publication.
 - [x] **Politique de confidentialité** publique : `/confidentialite`
 - [x] URL API de production par défaut en release (`https://kongoimmo-api.afri-soft.com`, surchargeable par `--dart-define=API_URL=…`)
 - [x] **Publication automatique** : chaque push sur `main` qui modifie `mobile/` et dont tous les tests passent
-      publie sur Google Play (piste `PLAY_TRACK`, `alpha` par défaut, à passer à `production` après les 14 jours de test fermé) et soumet à l'App Store (voir [CI-CD.md](CI-CD.md#publication-automatique-sur-les-stores)).
+      publie sur Google Play (piste `PLAY_TRACK`, `alpha` par défaut, à passer à `production` après les 14 jours de test fermé) et envoie sur TestFlight (soumission App Store à activer dans `codemagic.yaml` une fois la fiche complète) (voir [CI-CD.md](CI-CD.md#publication-automatique-sur-les-stores)).
       Ce guide ne concerne plus que la **première** publication, manuelle.
 
 ## Avant la soumission — à faire par vous
@@ -49,7 +49,8 @@ la première publication.
 8. Test interne → test fermé → production (déploiement progressif 10 % → 100 %).
 
 ### iOS (sans Mac : Codemagic)
-1. App Store Connect → *Mes apps* → nouvelle app, bundle `com.afrisoft.kongoimmo`, SKU `kongoimmo`.
+1. ✅ App ID `com.afrisoft.kongoimmo` enregistré et app créée dans App Store Connect (SKU `kongoimmo`,
+   identifiant Apple **6846702487**, langue principale français).
 2. App Store Connect → Utilisateurs → **Clés API** → créer une clé « App Manager », l'ajouter dans Codemagic
    (Integrations → App Store Connect, nom `KongoImmo ASC`).
 3. Codemagic : connecter le dépôt, groupe de variables `kongoimmo_prod` (`API_URL`, `WEB_URL`), lancer `ios-release`.

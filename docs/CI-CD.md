@@ -5,7 +5,7 @@
 | [`ci.yml`](../.github/workflows/ci.yml) | PR et push `main` / `develop` | Tests, sécurité, images, déploiement |
 | [`deploy.yml`](../.github/workflows/deploy.yml) | appelé par `ci.yml`, ou manuel | Déploiement + smoke + rollback |
 | [`security.yml`](../.github/workflows/security.yml) | PR, push `main`, chaque lundi | CodeQL + rapport Trivy complet |
-| [`mobile-release.yml`](../.github/workflows/mobile-release.yml) | appelé par `ci.yml` (push `main`, `mobile/` modifié) ou manuel | Google Play **production** + App Store (via Codemagic) |
+| [`mobile-release.yml`](../.github/workflows/mobile-release.yml) | appelé par `ci.yml` (push `main`, `mobile/` modifié) ou manuel | Google Play (piste `PLAY_TRACK`) + App Store / TestFlight (via Codemagic) |
 | [`deploy-smarterasp.yml`](../.github/workflows/deploy-smarterasp.yml) | push `main` si `SMARTERASP_DEPLOY=true` | Ancien hébergement web (FTP) |
 | [`dependabot.yml`](../.github/dependabot.yml) | chaque lundi | Mises à jour groupées npm / pub / actions / Docker |
 
@@ -26,7 +26,7 @@ flowchart LR
   PUSH[Push develop / main] --> TESTS[Tous les tests] --> PUB[Images GHCR + SBOM + provenance + scan]
   PUB -->|develop| STG[Deploy staging] --> SM1[Smoke]
   PUB -->|main| PROD[Deploy production] --> SM2[Smoke] -->|KO| RB[Rollback auto]
-  SM2 -->|OK et mobile/ modifié| STORES[Google Play piste PLAY_TRACK + App Store review]
+  SM2 -->|OK et mobile/ modifié| STORES[Google Play piste PLAY_TRACK + TestFlight / App Store]
 ```
 
 ### Pourquoi c'est robuste
@@ -108,7 +108,7 @@ et smoke test) :
 | Store | Ce qui se passe | Mise en ligne |
 |-------|-----------------|---------------|
 | Google Play | AAB signé envoyé sur la piste **production** | Immédiate après la vérification automatique Google (quelques heures), 100 % ou progressive selon `PLAY_ROLLOUT` |
-| App Store | Codemagic construit, signe, envoie sur App Store Connect et **soumet à la review** | Automatique dès l'approbation Apple (24–48 h) |
+| App Store | Codemagic construit, signe et envoie sur App Store Connect (TestFlight) ; **soumet à la review** quand `submit_to_app_store: true` dans `codemagic.yaml` | Automatique dès l'approbation Apple (24–48 h) |
 
 Une plateforme non configurée est ignorée (notice) sans casser le pipeline.
 
