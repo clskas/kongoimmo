@@ -57,7 +57,8 @@ la première publication.
    variables `ASC_ISSUER_ID` et `APPLE_TEAM_ID`. Le job « iOS → TestFlight » de `mobile-release.yml`
    construit, signe et envoie l'IPA ; lançable à la main (Actions → Mobile release, case iOS).
 4. TestFlight : tester sur iPhone réel (OTP, publication avec photo, messagerie, paiement).
-5. Fiche : captures **6,7"** (1290×2796) et **6,5"** obligatoires, description, mots-clés, URL support,
+5. ✅ Fiche préparée (textes : [`design/store/appstore/fiche-fr.md`](../design/store/appstore/fiche-fr.md),
+   captures iPhone 6,3" / 6,5" / 6,9" dans `design/store/appstore/`). Rappel d'origine : captures, description, mots-clés, URL support,
    URL confidentialité `https://kongoimmo.afri-soft.com/confidentialite`.
 6. **App Privacy** (étiquettes) : mêmes données que Data safety, « non utilisées pour le suivi ».
 7. **Compte de démonstration pour la review Apple** : la connexion se fait par SMS — fournir un numéro de test
