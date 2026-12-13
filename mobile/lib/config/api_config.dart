@@ -20,4 +20,10 @@ class ApiConfig {
   );
 
   static String get privacyUrl => '$webUrl/confidentialite';
+
+  /// Paiement sécurisé (séquestre Mobile Money) dans l'app.
+  /// Désactivé tant que le parcours n'est pas branché sur SerdiPay :
+  /// l'écran actuel est une démonstration (bien et montant fixes).
+  /// Activer avec `--dart-define=ENABLE_PAYMENTS=true`.
+  static const bool paymentsEnabled = bool.fromEnvironment('ENABLE_PAYMENTS');
 }

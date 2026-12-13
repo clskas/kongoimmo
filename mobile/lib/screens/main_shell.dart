@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../config/api_config.dart';
 import '../theme/app_colors.dart';
 import 'home_screen.dart';
 import 'search_screen.dart';
@@ -24,6 +25,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  List<_TabId> _tabIds = const [];
 
   void _openScreen(Widget screen) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
@@ -91,21 +93,63 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final screens = <Widget>[
-      HomeScreen(
-        onSearchTap: () => setState(() => _index = 1),
-        onVerifyTap: () => setState(() => _index = 3),
-        onPaymentTap: () => setState(() => _index = 4),
+    final tabs = <_Tab>[
+      _Tab(
+        const NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Accueil'),
+        HomeScreen(
+          onSearchTap: () => _selectTab(_TabId.search),
+          onVerifyTap: () => _selectTab(_TabId.trust),
+          onPaymentTap: ApiConfig.paymentsEnabled
+              ? () => _selectTab(_TabId.payment)
+              : null,
+        ),
+        _TabId.home,
       ),
-      const SearchScreen(),
-      const ConversationsScreen(),
-      const TrustScreen(),
-      const EscrowScreen(),
-      const ProfileScreen(),
+      const _Tab(
+          NavigationDestination(icon: Icon(Icons.search), label: 'Recherche'),
+          SearchScreen(),
+          _TabId.search),
+      const _Tab(
+          NavigationDestination(
+              icon: Icon(Icons.chat_bubble_outline),
+              selectedIcon: Icon(Icons.chat_bubble),
+              label: 'Messages'),
+          ConversationsScreen(),
+          _TabId.messages,
+          requiresAuth: true),
+      const _Tab(
+          NavigationDestination(
+              icon: Icon(Icons.verified_user_outlined),
+              selectedIcon: Icon(Icons.verified_user),
+              label: 'Confiance'),
+          TrustScreen(),
+          _TabId.trust),
+      if (ApiConfig.paymentsEnabled)
+        const _Tab(
+            NavigationDestination(
+                icon: Icon(Icons.lock_outline),
+                selectedIcon: Icon(Icons.lock),
+                label: 'Paiement'),
+            EscrowScreen(),
+            _TabId.payment),
+      const _Tab(
+          NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              selectedIcon: Icon(Icons.person),
+              label: 'Profil'),
+          ProfileScreen(),
+          _TabId.profile,
+          requiresAuth: true),
     ];
+    _tabIds = tabs.map((t) => t.id).toList();
+    final moreIndex = tabs.length;
+    final index = _index.clamp(0, tabs.length - 1);
 
     return Scaffold(
-      body: _index == 6 ? _buildMorePlaceholder() : screens[_index],
+      body: tabs[index].screen,
       bottomNavigationBar: NavigationBarTheme(
         data: NavigationBarThemeData(
           labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -117,16 +161,16 @@ class _MainShellState extends State<MainShell> {
           }),
         ),
         child: NavigationBar(
-          selectedIndex: _index,
+          selectedIndex: index,
           onDestinationSelected: (i) {
-            final auth = context.read<AuthProvider>();
-            if ((i == 2 || i == 5) && !auth.isAuthenticated) {
-              Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+            if (i == moreIndex) {
+              _showMoreSheet();
               return;
             }
-            if (i == 6) {
-              _showMoreSheet();
+            final auth = context.read<AuthProvider>();
+            if (tabs[i].requiresAuth && !auth.isAuthenticated) {
+              Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const LoginScreen()));
               return;
             }
             setState(() => _index = i);
@@ -134,38 +178,19 @@ class _MainShellState extends State<MainShell> {
           backgroundColor: Colors.white,
           indicatorColor: AppColors.cream,
           labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-          destinations: const [
-            NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
-                label: 'Accueil'),
-            NavigationDestination(icon: Icon(Icons.search), label: 'Recherche'),
-            NavigationDestination(
-                icon: Icon(Icons.chat_bubble_outline),
-                selectedIcon: Icon(Icons.chat_bubble),
-                label: 'Messages'),
-            NavigationDestination(
-                icon: Icon(Icons.verified_user_outlined),
-                selectedIcon: Icon(Icons.verified_user),
-                label: 'Confiance'),
-            NavigationDestination(
-                icon: Icon(Icons.lock_outline),
-                selectedIcon: Icon(Icons.lock),
-                label: 'Paiement'),
-            NavigationDestination(
-                icon: Icon(Icons.person_outline),
-                selectedIcon: Icon(Icons.person),
-                label: 'Profil'),
-            NavigationDestination(icon: Icon(Icons.more_horiz), label: 'Plus'),
+          destinations: [
+            ...tabs.map((t) => t.destination),
+            const NavigationDestination(
+                icon: Icon(Icons.more_horiz), label: 'Plus'),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildMorePlaceholder() {
-    return const Center(
-        child: CircularProgressIndicator(color: AppColors.gold));
+  void _selectTab(_TabId id) {
+    final i = _tabIds.indexOf(id);
+    if (i >= 0) setState(() => _index = i);
   }
 }
 
@@ -174,4 +199,15 @@ class _MoreItem {
   final String label;
   final Widget screen;
   const _MoreItem(this.emoji, this.label, this.screen);
+}
+
+enum _TabId { home, search, messages, trust, payment, profile }
+
+class _Tab {
+  final NavigationDestination destination;
+  final Widget screen;
+  final _TabId id;
+  final bool requiresAuth;
+  const _Tab(this.destination, this.screen, this.id,
+      {this.requiresAuth = false});
 }
