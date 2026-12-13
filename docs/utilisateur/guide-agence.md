@@ -85,8 +85,10 @@ Comme pour les propriétaires, un rapport consolidé est disponible via l'API.
 
 ## Escrow et commissions
 
-- Les transactions escrow de vos clients passent par le même flux 5 étapes.
-- Frais plateforme : **~2,5 %** sur les paiements escrow.
+> **Pas encore disponible.** Le paiement sécurisé n'est pas encore ouvert : l'écran du site n'est qu'une démonstration, sans argent réel.
+
+- Les transactions escrow de vos clients passeront par le même flux en 5 étapes.
+- Frais plateforme prévus : **~2,5 %** sur les paiements escrow.
 - Réconciliation mensuelle via le dashboard.
 
 ## Support agence

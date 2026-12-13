@@ -71,11 +71,13 @@ KongoImmo affiche des **niveaux de vérification** pour vous protéger :
 
 Les biens **certifiés** portent un badge vert. Privilégiez-les pour réduire les risques d'arnaque.
 
-## 5. Payer via escrow (paiement sécurisé)
+## 5. Payer via escrow (paiement sécurisé) — bientôt
 
-L'**escrow** (séquestre) protège votre argent jusqu'à ce que vous ayez les clés.
+> **Pas encore disponible.** Le paiement sécurisé n'est **pas encore disponible** : l'application mobile n'a pas d'écran de paiement, et l'écran **Paiement sécurisé** du site (`/escrow`) n'est qu'une démonstration, sans argent réel. En attendant, ne versez rien avant d'avoir visité le bien et vérifié l'identité du propriétaire, et demandez un reçu signé.
 
-### Les 5 étapes
+L'**escrow** (séquestre) protégera votre argent jusqu'à ce que vous ayez les clés.
+
+### Les 5 étapes prévues
 
 ```mermaid
 flowchart TD
@@ -94,8 +96,6 @@ flowchart TD
 | 3 | Attendre — l'argent est bloqué en sécurité |
 | 4 | Confirmer que vous avez reçu les clés et accès au logement |
 | 5 | Les fonds sont versés au propriétaire (frais plateforme ~2,5 %) |
-
-> **Phase test :** les paiements sont **simulés** — aucun argent réel n'est débité. L'écran **Paiement** (`/escrow`) montre une démo interactive.
 
 ## 6. Signaler une arnaque
 

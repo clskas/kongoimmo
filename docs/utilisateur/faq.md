@@ -23,23 +23,27 @@ Entrez votre numéro de téléphone (+243…), recevez un code SMS à 6 chiffres
 
 ## Paiements et escrow
 
+### Puis-je payer mon loyer dans KongoImmo ?
+
+Pas encore. Le paiement sécurisé n'est **pas encore disponible** : l'application mobile n'a pas d'écran de paiement, et l'écran **Paiement sécurisé** du site (`/escrow`) n'est qu'une démonstration, sans argent réel. Aujourd'hui, KongoImmo sert à trouver un bien, vérifier l'annonce et échanger avec le propriétaire ; le paiement se règle directement entre vous.
+
 ### C'est quoi l'escrow ?
 
-C'est un **compte séquestre** : l'argent du locataire est bloqué chez KongoImmo jusqu'à ce qu'il confirme avoir reçu les clés. Ensuite seulement, le propriétaire est payé.
+C'est le **compte séquestre** prévu : l'argent du locataire sera bloqué chez KongoImmo jusqu'à ce qu'il confirme avoir reçu les clés. Ensuite seulement, le propriétaire sera payé.
 
 ### Quels Mobile Money sont acceptés ?
 
 **Prévu :** M-Pesa (Vodacom), Airtel Money, Orange Money.
 
-> **Aujourd'hui :** paiements **simulés** en environnement test.
+> **Aujourd'hui :** aucun paiement Mobile Money réel n'est encore possible dans KongoImmo.
 
 ### Quels sont les frais ?
 
-Environ **2,5 %** sur les transactions escrow réussies. Pas de frais pour consulter les annonces.
+Prévu : environ **2,5 %** sur les transactions escrow réussies, quand le paiement sera ouvert. Pas de frais pour consulter les annonces.
 
 ### Puis-je payer en cash ?
 
-KongoImmo recommande l'escrow pour le premier loyer. Le cash n'offre aucune protection en cas de litige.
+En attendant le paiement sécurisé, le paiement se fait hors de l'application. Ne versez rien avant d'avoir visité le bien et vérifié l'identité du propriétaire, et demandez toujours un reçu signé. Le cash n'offre aucune protection en cas de litige.
 
 ---
 
@@ -57,7 +61,7 @@ Le taux **USD → CDF** provient de la Banque Centrale du Congo (BCC). Exemple c
 
 ### Puis-je payer en francs congolais via Mobile Money ?
 
-Oui — le montant CDF sera affiché au moment du paiement escrow *(intégration réelle bientôt)*.
+Ce sera possible quand le paiement sécurisé sera ouvert : le montant en CDF sera affiché au moment du paiement.
 
 ---
 

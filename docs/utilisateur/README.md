@@ -20,7 +20,7 @@ Ces guides expliquent comment utiliser l'application **sans jargon technique**. 
 | Accueil | `/home` | Raccourcis et biens en vedette |
 | Recherche | `/search` | Filtres + carte |
 | Confiance | `/trust` | Vérifications et signalements |
-| Paiement sécurisé | `/escrow` | Démo escrow |
+| Paiement sécurisé | `/escrow` | Démonstration seulement (paiement pas encore ouvert) |
 | Gestion | `/gestion` | Tableau de bord propriétaire |
 | Agence | `/agence` | Dashboard agence pro |
 | Connexion | `/login` | OTP téléphone |
@@ -34,9 +34,11 @@ Ces guides expliquent comment utiliser l'application **sans jargon technique**. 
 
 ## Ce qui est disponible aujourd'hui
 
-✅ Recherche, annonces, connexion OTP, favoris, messages, escrow (simulation), vérifications (simulation en test), tableaux de bord.
+✅ Recherche, annonces, connexion OTP, favoris, messages, vérifications (simulation en test), tableaux de bord, application mobile (en phase de test).
 
-🔜 **Bientôt :** SMS réel, Mobile Money réel, application mobile connectée, support téléphonique, génération PDF des quittances.
+⏳ **Paiement sécurisé (escrow) :** pas encore ouvert. Il n'apparaît pas dans l'application mobile ; sur le site, l'écran `/escrow` est une démonstration sans argent réel.
+
+🔜 **Bientôt :** paiement Mobile Money réel avec escrow, SMS réel, support téléphonique, génération PDF des quittances.
 
 ---
 
