@@ -17,7 +17,7 @@ la première publication.
 - [x] **Politique de confidentialité** publique : `/confidentialite`
 - [x] URL API de production par défaut en release (`https://kongoimmo-api.afri-soft.com`, surchargeable par `--dart-define=API_URL=…`)
 - [x] **Publication automatique** : chaque push sur `main` qui modifie `mobile/` et dont tous les tests passent
-      publie sur Google Play (piste `PLAY_TRACK`, `alpha` par défaut, à passer à `production` après les 14 jours de test fermé) et soumet à l'App Store (voir [CI-CD.md](CI-CD.md#publication-automatique-sur-les-stores)).
+      publie sur Google Play (piste `PLAY_TRACK`, `alpha` par défaut, à passer à `production` après les 14 jours de test fermé) et envoie sur TestFlight (soumission à la review Apple depuis App Store Connect) (voir [CI-CD.md](CI-CD.md#publication-automatique-sur-les-stores)).
       Ce guide ne concerne plus que la **première** publication, manuelle.
 
 ## Avant la soumission — à faire par vous
@@ -48,11 +48,14 @@ la première publication.
    déclaration « Application financière » : **oui** (paiements Mobile Money via SerdiPay).
 8. Test interne → test fermé → production (déploiement progressif 10 % → 100 %).
 
-### iOS (sans Mac : Codemagic)
-1. App Store Connect → *Mes apps* → nouvelle app, bundle `com.afrisoft.kongoimmo`, SKU `kongoimmo`.
-2. App Store Connect → Utilisateurs → **Clés API** → créer une clé « App Manager », l'ajouter dans Codemagic
-   (Integrations → App Store Connect, nom `KongoImmo ASC`).
-3. Codemagic : connecter le dépôt, groupe de variables `kongoimmo_prod` (`API_URL`, `WEB_URL`), lancer `ios-release`.
+### iOS (sans Mac : runner macOS GitHub Actions)
+1. ✅ App ID `com.afrisoft.kongoimmo` enregistré et app créée dans App Store Connect (SKU `kongoimmo`,
+   identifiant Apple **6846702487**, langue principale français).
+2. App Store Connect → Utilisateurs et accès → Intégrations → **Clés API d'équipe** : clé rôle **Admin**
+   (la signature « cloud » crée elle-même certificat de distribution et profil App Store).
+3. GitHub, environnement `mobile-release` : secrets `ASC_KEY_P8` (contenu complet du `.p8`) et `ASC_KEY_ID` ;
+   variables `ASC_ISSUER_ID` et `APPLE_TEAM_ID`. Le job « iOS → TestFlight » de `mobile-release.yml`
+   construit, signe et envoie l'IPA ; lançable à la main (Actions → Mobile release, case iOS).
 4. TestFlight : tester sur iPhone réel (OTP, publication avec photo, messagerie, paiement).
 5. Fiche : captures **6,7"** (1290×2796) et **6,5"** obligatoires, description, mots-clés, URL support,
    URL confidentialité `https://kongoimmo.afri-soft.com/confidentialite`.

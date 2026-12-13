@@ -6,8 +6,9 @@
 #
 #  Android : AAB signé → Google Play, piste PLAY_TRACK (défaut « alpha » = test fermé ;
 #            « production » une fois l'accès production obtenu, déploiement progressif réglable)
-#  iOS     : build + signature + envoi App Store Connect + soumission à la review Apple via
-#            Codemagic (pas de Mac nécessaire) ; publication automatique après approbation.
+#  iOS     : build sur runner macOS GitHub, signature « cloud » par la clé API App Store Connect
+#            (aucun certificat à gérer), envoi sur App Store Connect → TestFlight.
+#            La soumission à la review Apple se fait ensuite depuis App Store Connect.
 #
 # Numéros de version (aucune action manuelle) :
 #   versionName = MAJEUR.MINEUR de mobile/pubspec.yaml + n° d'exécution CI  (ex. 1.0.57)
@@ -15,8 +16,9 @@
 #
 # Environnement GitHub « mobile-release » (SANS reviewers, sinon la publication attend une approbation) :
 #   Secrets  : ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
-#              PLAY_SERVICE_ACCOUNT_JSON, CODEMAGIC_API_TOKEN
-#   Variables: CODEMAGIC_APP_ID, PLAY_ROLLOUT (fraction 0.1…1, défaut 1 = 100 %),
+#              PLAY_SERVICE_ACCOUNT_JSON,
+#              ASC_KEY_P8 (contenu complet du fichier AuthKey_XXXX.p8, clé API rôle Admin), ASC_KEY_ID
+#   Variables: ASC_ISSUER_ID, APPLE_TEAM_ID (10 caractères), PLAY_ROLLOUT (fraction 0.1…1, défaut 1 = 100 %),
 #              PLAY_TRACK (internal | alpha | beta | production, défaut alpha)
 # Variables de dépôt : PRODUCTION_API_URL, PUBLIC_WEB_URL
 # Une plateforme non configurée est ignorée (notice) sans faire échouer le pipeline.
@@ -35,7 +37,7 @@ on:
         type: boolean
         default: true
       ios:
-        description: Soumettre sur l'App Store
+        description: Envoyer sur TestFlight (iOS)
         type: boolean
         default: true
 
@@ -78,8 +80,10 @@ jobs:
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          CM_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
-          CM_APP: ${{ vars.CODEMAGIC_APP_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           WANT_ANDROID: ${{ github.event_name != 'workflow_dispatch' || inputs.android }}
           WANT_IOS: ${{ github.event_name != 'workflow_dispatch' || inputs.ios }}
         run: |
@@ -89,7 +93,7 @@ jobs:
             if [ -n "$PLAY" ]; then p=true; else echo "::notice::Envoi Google Play ignoré : PLAY_SERVICE_ACCOUNT_JSON absent (AAB en artefact)"; fi
           fi
           if [ "$WANT_IOS" = "true" ]; then
-            if [ -n "$CM_TOKEN" ] && [ -n "$CM_APP" ]; then i=true; else echo "::notice::iOS ignoré : CODEMAGIC_API_TOKEN / CODEMAGIC_APP_ID absents"; fi
+            if [ -n "$ASC_KEY" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$APPLE_TEAM_ID" ]; then i=true; else echo "::notice::iOS ignoré : ASC_KEY_P8 / ASC_KEY_ID / ASC_ISSUER_ID / APPLE_TEAM_ID absents"; fi
           fi
           { echo "android=$a"; echo "play=$p"; echo "ios=$i"; } >> "$GITHUB_OUTPUT"
           {
@@ -97,7 +101,7 @@ jobs:
             echo "|---|---|"
             echo "| Android (build signé) | $a |"
             echo "| Google Play (${{ vars.PLAY_TRACK || 'alpha' }}) | $p |"
-            echo "| App Store (Codemagic) | $i |"
+            echo "| iOS (TestFlight) | $i |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   android:
@@ -202,42 +206,111 @@ jobs:
           echo "✅ Google Play ${{ vars.PLAY_TRACK || 'alpha' }} : ${{ needs.config.outputs.version_name }} (${{ steps.rollout.outputs.status }} ${{ steps.rollout.outputs.fraction }})" >> "$GITHUB_STEP_SUMMARY"
 
   ios:
-    name: iOS → App Store (Codemagic)
+    name: iOS → TestFlight
     needs: config
     if: needs.config.outputs.ios == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    runs-on: macos-15
+    timeout-minutes: 60
     environment: mobile-release
+    defaults:
+      run:
+        working-directory: mobile
     steps:
-      - name: Lancer le build Codemagic (ios-release)
-        id: start
-        env:
-          CM_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
-          CM_APP: ${{ vars.CODEMAGIC_APP_ID }}
-          BUILD_NAME: ${{ needs.config.outputs.version_name }}
-        run: |
-          body=$(jq -n --arg app "$CM_APP" --arg ref "$GITHUB_SHA" --arg name "$BUILD_NAME" \
-            '{appId:$app, workflowId:"ios-release", branch:"main",
-              environment:{variables:{BUILD_NAME:$name, GIT_COMMIT:$ref}}}')
-          resp=$(curl -fsS -X POST https://api.codemagic.io/builds \
-            -H "x-auth-token: $CM_TOKEN" -H "Content-Type: application/json" -d "$body")
-          id=$(echo "$resp" | jq -r '.buildId')
-          [ -n "$id" ] && [ "$id" != "null" ] || { echo "::error::Réponse Codemagic inattendue : $resp"; exit 1; }
-          echo "id=$id" >> "$GITHUB_OUTPUT"
-          echo "Build Codemagic : https://codemagic.io/app/$CM_APP/build/$id" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
 
-      - name: Attendre la fin (build, signature, envoi, soumission)
+      # Apple exige le SDK iOS le plus récent pour les envois
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+
+      - name: Clé API App Store Connect
         env:
-          CM_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
-          BUILD_ID: ${{ steps.start.outputs.id }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          for _ in $(seq 1 110); do
-            status=$(curl -fsS "https://api.codemagic.io/builds/$BUILD_ID" -H "x-auth-token: $CM_TOKEN" | jq -r '.build.status')
-            echo "Codemagic : $status"
-            case "$status" in
-              finished) echo "✅ App Store : build soumis à la review Apple (publication automatique après approbation)" >> "$GITHUB_STEP_SUMMARY"; exit 0 ;;
-              failed|canceled|timeout|skipped) echo "::error::Build Codemagic $status"; exit 1 ;;
-            esac
-            sleep 60
-          done
-          echo "::error::Délai dépassé"; exit 1
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey.p8"
+
+      - name: Build Flutter (sans signature)
+        run: |
+          flutter build ios --release --no-codesign \
+            --build-name="${{ needs.config.outputs.version_name }}" \
+            --build-number="${{ needs.config.outputs.version_code }}" \
+            --dart-define=API_URL="${{ vars.PRODUCTION_API_URL || 'https://kongoimmo-api.afri-soft.com' }}" \
+            --dart-define=WEB_URL="${{ vars.PUBLIC_WEB_URL || 'https://kongoimmo.afri-soft.com' }}"
+
+      # Archive non signée : l'export ci-dessous signe directement en distribution
+      # App Store via la clé API (cloud signing, aucun appareil ni certificat local).
+      - name: Archive Xcode (non signée)
+        working-directory: mobile/ios
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -workspace Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
+          grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log" || { echo "::error::Archive échouée"; grep -E "error:" "$RUNNER_TEMP/archive.log" | head -40; exit 1; }
+
+      - name: Export signé + envoi App Store Connect
+        working-directory: mobile/ios
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | tee "$RUNNER_TEMP/export.log" | grep -E "error:|Upload succeeded|EXPORT (SUCCEEDED|FAILED)"
+          echo "✅ iOS ${{ needs.config.outputs.version_name }} (build ${{ needs.config.outputs.version_code }}) envoyé sur App Store Connect — visible dans TestFlight après traitement Apple (10–30 min)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Logs Xcode
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcode-logs-${{ needs.config.outputs.version_name }}
+          path: |
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/export.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Nettoyer la clé API
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
