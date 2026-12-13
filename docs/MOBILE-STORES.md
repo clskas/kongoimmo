@@ -17,7 +17,7 @@ la première publication.
 - [x] **Politique de confidentialité** publique : `/confidentialite`
 - [x] URL API de production par défaut en release (`https://kongoimmo-api.afri-soft.com`, surchargeable par `--dart-define=API_URL=…`)
 - [x] **Publication automatique** : chaque push sur `main` qui modifie `mobile/` et dont tous les tests passent
-      publie sur Google Play production et soumet à l'App Store (voir [CI-CD.md](CI-CD.md#publication-automatique-sur-les-stores)).
+      publie sur Google Play (piste `PLAY_TRACK`, `alpha` par défaut, à passer à `production` après les 14 jours de test fermé) et soumet à l'App Store (voir [CI-CD.md](CI-CD.md#publication-automatique-sur-les-stores)).
       Ce guide ne concerne plus que la **première** publication, manuelle.
 
 ## Avant la soumission — à faire par vous

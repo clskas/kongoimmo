@@ -26,7 +26,7 @@ flowchart LR
   PUSH[Push develop / main] --> TESTS[Tous les tests] --> PUB[Images GHCR + SBOM + provenance + scan]
   PUB -->|develop| STG[Deploy staging] --> SM1[Smoke]
   PUB -->|main| PROD[Deploy production] --> SM2[Smoke] -->|KO| RB[Rollback auto]
-  SM2 -->|OK et mobile/ modifié| STORES[Google Play production + App Store review]
+  SM2 -->|OK et mobile/ modifié| STORES[Google Play piste PLAY_TRACK + App Store review]
 ```
 
 ### Pourquoi c'est robuste

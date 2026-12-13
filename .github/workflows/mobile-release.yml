@@ -4,7 +4,8 @@
 # (tests API/web/E2E/mobile, sécurité, images, déploiement backend réussi).
 # Lançable aussi à la main : Actions → Mobile release → Run workflow.
 #
-#  Android : AAB signé → Google Play, piste « production » (déploiement progressif réglable)
+#  Android : AAB signé → Google Play, piste PLAY_TRACK (défaut « alpha » = test fermé ;
+#            « production » une fois l'accès production obtenu, déploiement progressif réglable)
 #  iOS     : build + signature + envoi App Store Connect + soumission à la review Apple via
 #            Codemagic (pas de Mac nécessaire) ; publication automatique après approbation.
 #
@@ -15,7 +16,8 @@
 # Environnement GitHub « mobile-release » (SANS reviewers, sinon la publication attend une approbation) :
 #   Secrets  : ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
 #              PLAY_SERVICE_ACCOUNT_JSON, CODEMAGIC_API_TOKEN
-#   Variables: CODEMAGIC_APP_ID, PLAY_ROLLOUT (fraction 0.1…1, défaut 1 = 100 %)
+#   Variables: CODEMAGIC_APP_ID, PLAY_ROLLOUT (fraction 0.1…1, défaut 1 = 100 %),
+#              PLAY_TRACK (internal | alpha | beta | production, défaut alpha)
 # Variables de dépôt : PRODUCTION_API_URL, PUBLIC_WEB_URL
 # Une plateforme non configurée est ignorée (notice) sans faire échouer le pipeline.
 name: Mobile release
@@ -94,12 +96,12 @@ jobs:
             echo "| Plateforme | Publication |"
             echo "|---|---|"
             echo "| Android (build signé) | $a |"
-            echo "| Google Play production | $p |"
+            echo "| Google Play (${{ vars.PLAY_TRACK || 'alpha' }}) | $p |"
             echo "| App Store (Codemagic) | $i |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   android:
-    name: Android → Google Play production
+    name: Android → Google Play
     needs: config
     if: needs.config.outputs.android == 'true'
     runs-on: ubuntu-24.04
@@ -181,7 +183,7 @@ jobs:
             { echo "status=completed"; echo "fraction="; } >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Publier sur Google Play (production)
+      - name: Publier sur Google Play (${{ vars.PLAY_TRACK || 'alpha' }})
         if: needs.config.outputs.play == 'true'
         uses: r0adkll/upload-google-play@v1
         with:
@@ -189,7 +191,7 @@ jobs:
           packageName: com.afrisoft.kongoimmo
           releaseFiles: mobile/build/app/outputs/bundle/release/app-release.aab
           releaseName: ${{ needs.config.outputs.version_name }}
-          track: production
+          track: ${{ vars.PLAY_TRACK || 'alpha' }}
           status: ${{ steps.rollout.outputs.status }}
           userFraction: ${{ steps.rollout.outputs.fraction }}
           whatsNewDirectory: ${{ runner.temp }}/whatsnew
@@ -197,7 +199,7 @@ jobs:
       - name: Résumé
         if: needs.config.outputs.play == 'true'
         run: |
-          echo "✅ Google Play production : ${{ needs.config.outputs.version_name }} (${{ steps.rollout.outputs.status }} ${{ steps.rollout.outputs.fraction }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "✅ Google Play ${{ vars.PLAY_TRACK || 'alpha' }} : ${{ needs.config.outputs.version_name }} (${{ steps.rollout.outputs.status }} ${{ steps.rollout.outputs.fraction }})" >> "$GITHUB_STEP_SUMMARY"
 
   ios:
     name: iOS → App Store (Codemagic)
