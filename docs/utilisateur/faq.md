@@ -145,8 +145,7 @@ Vérifiez votre connexion internet. En développement local, l'API doit tourner 
 
 ### Qui contacter ?
 
-- **support@kongoimmo.local** — utilisateurs *(bientôt)*
-- **agences@kongoimmo.local** — agences *(bientôt)*
+- **celestinkas@gmail.com** — utilisateurs et agences
 
 ---
 

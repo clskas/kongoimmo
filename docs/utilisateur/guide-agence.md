@@ -93,7 +93,7 @@ Comme pour les propriétaires, un rapport consolidé est disponible via l'API.
 
 ## Support agence
 
-- Email : **agences@kongoimmo.local** *(bientôt)*
+- Email : **celestinkas@gmail.com**
 - Délai de réponse cible : 4 h ouvrées à Kinshasa
 
 ---

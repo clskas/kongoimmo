@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Politique de confidentialité — KongoImmo",
@@ -9,7 +10,6 @@ export const metadata: Metadata = {
 
 // URL publique exigée par Google Play (Data safety) et App Store Connect (Privacy Policy URL).
 // ⚠️ Faire relire par un juriste avant publication et remplacer les champs [À COMPLÉTER].
-const CONTACT_EMAIL = process.env.NEXT_PUBLIC_PRIVACY_EMAIL || "privacy@kongoimmo.cd";
 const UPDATED_AT = "11 décembre 2026";
 
 export default function PrivacyPage() {
