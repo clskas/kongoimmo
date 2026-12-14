@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 const guides = [
   {
@@ -73,9 +74,14 @@ export default function AidePage() {
         </Link>
       </div>
 
-      <p className="mt-4 text-[9px] text-gray-400">
-        Documentation complète dans le dépôt : docs/utilisateur/
-      </p>
+      <div className="section-label mb-1.5 mt-4">Nous contacter</div>
+      <div className="rounded-[11px] border border-sand bg-white p-3 text-[11px] leading-relaxed text-gray-600">
+        Une question, un problème avec votre compte ou une annonce ? Écrivez-nous à{" "}
+        <a href={`mailto:${CONTACT_EMAIL}?subject=KongoImmo%20-%20Assistance`} className="font-semibold text-gold underline">
+          {CONTACT_EMAIL}
+        </a>
+        . Nous répondons en français, en général sous 48 heures ouvrées.
+      </div>
     </AppShell>
   );
 }

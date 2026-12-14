@@ -30,7 +30,7 @@ Ces guides expliquent comment utiliser l'application **sans jargon technique**. 
 
 - Consultez la [FAQ](faq.md)
 - Signalez une arnaque depuis l'écran **Confiance** ou via l'API (voir guide locataire)
-- Contact support : **support@kongoimmo.local** *(bientôt)*
+- Contact support : **celestinkas@gmail.com** (aussi affiché dans le centre d'aide du site, `/aide`)
 
 ## Ce qui est disponible aujourd'hui
 

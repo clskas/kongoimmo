@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Supprimer mon compte — KongoImmo",
@@ -8,7 +9,6 @@ export const metadata: Metadata = {
 };
 
 // Page publique exigée par Google Play (« Delete account URL » dans Data safety).
-const CONTACT_EMAIL = process.env.NEXT_PUBLIC_PRIVACY_EMAIL || "privacy@kongoimmo.cd";
 
 export default function DeleteAccountPage() {
   return (
