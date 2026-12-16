@@ -221,16 +221,18 @@ class ApiClient {
   }
 
   Future<void> addFavorite(String propertyId) async {
-    await _client
+    final res = await _client
         .post(_uri('/favorites'), headers: await _headers(auth: true),
           body: jsonEncode({'propertyId': propertyId}))
         .timeout(const Duration(seconds: 15));
+    await _handleResponse(res, (data) => data);
   }
 
   Future<void> removeFavorite(String propertyId) async {
-    await _client
+    final res = await _client
         .delete(_uri('/favorites/$propertyId'), headers: await _headers(auth: true))
         .timeout(const Duration(seconds: 15));
+    await _handleResponse(res, (data) => data);
   }
 
   Future<List<dynamic>> getFavorites() async {
@@ -248,10 +250,11 @@ class ApiClient {
   }
 
   Future<void> createReport(Map<String, dynamic> body) async {
-    await _client
+    final res = await _client
         .post(_uri('/reports'), headers: await _headers(auth: true),
           body: jsonEncode(body))
         .timeout(const Duration(seconds: 15));
+    await _handleResponse(res, (data) => data);
   }
 
   Future<List<dynamic>> getReviewsForUser(String userId) async {

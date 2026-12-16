@@ -37,6 +37,8 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
   Map<String, dynamic>? _communeInfo;
   bool _loadingExtra = false;
   List<Map<String, dynamic>> _media = [];
+  bool _isFavorite = false;
+  bool _favoriteBusy = false;
 
   @override
   void initState() { super.initState(); _load(); }
@@ -57,6 +59,7 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
       setState(() { _property = p; _loading = false; });
       _loadExtra();
       _loadMedia();
+      _loadFavorite();
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() { _error = e.message; _loading = false; });
@@ -86,6 +89,79 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
       });
     } catch (_) {
       if (mounted) setState(() => _loadingExtra = false);
+    }
+  }
+
+  Future<void> _loadFavorite() async {
+    if (!context.read<AuthProvider>().isAuthenticated) return;
+    try {
+      final favs = await _api.getFavorites();
+      final ids = favs.map((f) => f is Map ? (f['id'] ?? (f['property'] is Map ? f['property']['id'] : null)) : null);
+      if (mounted) setState(() => _isFavorite = ids.contains(widget.propertyId));
+    } catch (_) {}
+  }
+
+  bool _requireLogin() {
+    if (context.read<AuthProvider>().isAuthenticated) return true;
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
+    return false;
+  }
+
+  void _toast(String text, {Color? color}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), backgroundColor: color));
+  }
+
+  Future<void> _toggleFavorite() async {
+    if (!_requireLogin() || _favoriteBusy) return;
+    final add = !_isFavorite;
+    setState(() { _favoriteBusy = true; _isFavorite = add; });
+    try {
+      if (add) {
+        await _api.addFavorite(widget.propertyId);
+      } else {
+        await _api.removeFavorite(widget.propertyId);
+      }
+      if (mounted) _toast(add ? 'Ajouté à vos favoris' : 'Retiré de vos favoris');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isFavorite = !add);
+        _toast('Action impossible, réessayez', color: AppColors.alert);
+      }
+    } finally {
+      if (mounted) setState(() => _favoriteBusy = false);
+    }
+  }
+
+  /// Signalement d'une annonce (contenu publié par les utilisateurs — Apple 1.2).
+  Future<void> _reportListing() async {
+    if (!_requireLogin()) return;
+    const reasons = {
+      'fake_listing': 'Annonce fausse ou bien inexistant',
+      'scam': 'Arnaque ou demande d\'argent suspecte',
+      'wrong_info': 'Informations incorrectes (prix, photos…)',
+      'other': 'Contenu choquant ou autre problème',
+    };
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Signaler cette annonce'),
+        children: [
+          for (final e in reasons.entries)
+            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, e.key), child: Text(e.value)),
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+        ],
+      ),
+    );
+    if (reason == null || !mounted) return;
+    try {
+      await _api.createReport({
+        'propertyId': widget.propertyId,
+        'reason': reason,
+        'description': 'Signalé depuis la fiche du bien dans l\'application',
+      });
+      if (mounted) _toast('Merci, notre équipe de modération va examiner cette annonce', color: AppColors.forest);
+    } catch (_) {
+      if (mounted) _toast('Signalement impossible, réessayez', color: AppColors.alert);
     }
   }
 
@@ -222,7 +298,20 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(p.title), actions: [
+        IconButton(
+          icon: Icon(_isFavorite ? Icons.favorite : Icons.favorite_border,
+              size: 20, color: _isFavorite ? AppColors.alert : null),
+          onPressed: _toggleFavorite,
+          tooltip: _isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
+        ),
         IconButton(icon: const Icon(Icons.share, size: 18), onPressed: _shareWhatsApp, tooltip: 'Partager sur WhatsApp'),
+        PopupMenuButton<String>(
+          tooltip: 'Options',
+          onSelected: (v) { if (v == 'report') _reportListing(); },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'report', child: Text('Signaler cette annonce')),
+          ],
+        ),
       ]),
       body: ListView(
         padding: const EdgeInsets.all(12),

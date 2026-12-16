@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../config/api_config.dart';
 import '../theme/app_colors.dart';
 import '../widgets/kongo_logo.dart';
 import 'login/login_screen.dart';
@@ -122,10 +123,12 @@ class _SplashScreenState extends State<SplashScreen> {
                   ),
                   child: const Text("J'ai déjà un compte"),
                 ),
-                const SizedBox(height: 20),
-                Text('🔒 M-Pesa · Airtel Money · Orange Money',
-                    style: TextStyle(
-                        fontSize: 9, color: Colors.white.withValues(alpha: 0.25))),
+                if (ApiConfig.paymentsEnabled) ...[
+                  const SizedBox(height: 20),
+                  Text('🔒 M-Pesa · Airtel Money · Orange Money',
+                      style: TextStyle(
+                          fontSize: 9, color: Colors.white.withValues(alpha: 0.25))),
+                ],
                 const SizedBox(height: 16),
               ],
             ),
