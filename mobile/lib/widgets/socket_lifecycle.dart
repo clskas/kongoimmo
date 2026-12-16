@@ -11,11 +11,15 @@ class SocketLifecycle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer2<AuthProvider, SocketProvider>(
       builder: (ctx, auth, socket, _) {
-        if (auth.isAuthenticated && auth.token != null) {
-          if (!socket.connected) socket.connect(auth.token!);
-        } else {
-          if (socket.connected) socket.disconnect();
-        }
+        final token = auth.isAuthenticated ? auth.token : null;
+        // Jamais pendant le build : connect/disconnect notifient les écouteurs.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (token != null) {
+            socket.connect(token);
+          } else {
+            socket.disconnect();
+          }
+        });
         return child;
       },
     );

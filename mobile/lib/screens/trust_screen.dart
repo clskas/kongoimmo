@@ -31,19 +31,6 @@ class _TrustScreenState extends State<TrustScreen> {
     setState(() { _trustLevel = verification?.trustLevel ?? 0; _loading = false; });
   }
 
-  Future<void> _verify(String type) async {
-    try {
-      await _api.createReport({'reason': 'other'});
-      await _load();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Vérification $type soumise (mode mock)')),
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -94,8 +81,15 @@ class _TrustScreenState extends State<TrustScreen> {
                   )
                 else if (_trustLevel < 3) ...[
                   const SizedBox(height: 8),
-                  if (_trustLevel < 1) ElevatedButton(onPressed: () => _verify('identity'), child: const Text('Vérifier mon identité (CNI)')),
-                  if (_trustLevel >= 1 && _trustLevel < 2) ElevatedButton(onPressed: () => _verify('property_title'), child: const Text('Certifier un bien')),
+                  Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.circular(10)),
+                    child: const Text(
+                      'La vérification d\'identité et la certification des biens se font avec l\'équipe KongoImmo. '
+                      'Leur demande depuis l\'application arrive bientôt.',
+                      style: TextStyle(fontSize: 11, height: 1.4),
+                    ),
+                  ),
                 ] else
                   Container(padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(color: AppColors.successBg, borderRadius: BorderRadius.circular(10)),
@@ -107,16 +101,24 @@ class _TrustScreenState extends State<TrustScreen> {
                 const SizedBox(height: 12),
                 Text('SIGNALEMENT', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.alert)),
                 const SizedBox(height: 6),
-                OutlinedButton(
-                  onPressed: () {
-                    if (!auth.isAuthenticated) {
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen()));
-                      return;
-                    }
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Signalement (mock)')));
-                  },
-                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.alert, backgroundColor: AppColors.dangerBg, side: const BorderSide(color: AppColors.alert)),
-                  child: const Text('⚠ Signaler une annonce suspecte'),
+                Container(
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: AppColors.dangerBg,
+                    border: Border.all(color: AppColors.alert),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('⚠ Une annonce ou un utilisateur vous semble suspect ?',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.alert)),
+                    SizedBox(height: 6),
+                    Text(
+                      '• Annonce : ouvrez-la, touchez ⋮ en haut à droite, puis « Signaler cette annonce ».\n'
+                      '• Utilisateur : dans la conversation, touchez ⋮, puis « Signaler » ou « Bloquer cet utilisateur ».\n'
+                      'Notre équipe de modération examine chaque signalement.',
+                      style: TextStyle(fontSize: 11, height: 1.5),
+                    ),
+                  ]),
                 ),
               ],
             ),

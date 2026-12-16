@@ -151,17 +151,29 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final socket = context.read<SocketProvider>();
-    if (socket.connected) {
+    // didChangeDependencies peut être rappelé : n'écouter qu'une fois.
+    if (socket.connected && !_listening) {
+      _listening = true;
       socket.joinConversation(widget.conversationId);
       socket.socket?.on('message:new', _onMessage);
     }
   }
 
+  bool _listening = false;
+
+  /// Ajoute un message sauf s'il est déjà affiché (le message envoyé revient
+  /// aussi par la connexion temps réel).
+  void _addMessage(Map<String, dynamic> msg) {
+    final id = msg['id'];
+    if (id != null && _messages.any((m) => m['id'] == id)) return;
+    _messages.add(msg);
+  }
+
   void _onMessage(dynamic data) {
     if (!mounted) return;
-    final msg = data as Map<String, dynamic>;
+    final msg = Map<String, dynamic>.from(data as Map);
     if (msg['conversation_id'] == widget.conversationId) {
-      setState(() => _messages.add(msg));
+      setState(() => _addMessage(msg));
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollDown());
     }
   }
@@ -194,7 +206,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final msg = await _api.sendMessage(widget.conversationId, body);
       if (mounted) {
         setState(() {
-          _messages.add({
+          _addMessage({
             ...msg,
             'sender_id': msg['sender_id'] ?? userId,
           });

@@ -1,0 +1,171 @@
+# Vidéo de démonstration pour App Review (Apple, guideline 2.1).
+#
+# Lance l'app iOS dans le simulateur Apple, contre une API de test locale
+# (annonces d'exemple, OTP_MOCK), déroule integration_test/review_flow_test.dart
+# et enregistre l'écran du simulateur. La vidéo est publiée en artefact
+# « ios-review-video ».
+#
+# ⚠️ C'est un enregistrement du SIMULATEUR avec des données d'exemple : le dire
+# tel quel à Apple, ne jamais la présenter comme filmée sur un iPhone réel.
+#
+# Déclenchement manuel : Actions → « iOS — vidéo App Review » → Run workflow
+# (ou `gh workflow run ios-review-video.yml`).
+
+name: iOS — vidéo App Review
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: "Simulateur (nom exact, sinon le premier iPhone disponible)"
+        required: false
+        default: "iPhone 16 Pro"
+  # Aussi sur les PR qui modifient le parcours ou ce workflow (rare : runner macOS).
+  pull_request:
+    paths:
+      - .github/workflows/ios-review-video.yml
+      - mobile/integration_test/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-review-video
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+  FLUTTER_VERSION: "3.32.6"
+  DATABASE_URL: postgresql://kongoimmo@127.0.0.1:5432/kongoimmo_review
+  NODE_ENV: test
+  OTP_MOCK: "true"
+  PORT: "4000"
+  JWT_SECRET: kongoimmo-review-video-only
+
+jobs:
+  video:
+    name: Enregistrement simulateur
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PostgreSQL
+        run: |
+          # PostGIS de Homebrew n'est pas utilisable sur ce runner. Le parcours filmé
+          # n'en a pas besoin (seule la création d'annonce l'utilise) : sur cette base
+          # jetable, la colonne location devient un simple texte (voir étape API).
+          PG=postgresql@17
+          brew install "$PG"
+          brew services start "$PG"
+          PGBIN="$(brew --prefix "$PG")/bin"
+          echo "$PGBIN" >> "$GITHUB_PATH"
+          for _ in $(seq 1 30); do "$PGBIN/pg_isready" -h 127.0.0.1 && break; sleep 1; done
+          "$PGBIN/createuser" -h 127.0.0.1 -s kongoimmo
+          "$PGBIN/createdb" -h 127.0.0.1 -O kongoimmo kongoimmo_review
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - name: API de test (migrations, annonces d'exemple, démarrage)
+        working-directory: api
+        run: |
+          npm ci
+          npm run build
+          # Base jetable sans PostGIS (copie de travail du runner uniquement).
+          sed -i '' -e '/CREATE EXTENSION IF NOT EXISTS postgis;/d' \
+            -e 's/GEOGRAPHY(POINT, 4326) NOT NULL/TEXT/' \
+            -e '/idx_properties_location ON properties USING GIST/d' migrations/001_initial.sql
+          npm run db:migrate
+          npm run seed
+          # Noms d'exemple neutres pour la vidéo.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
+            UPDATE users SET full_name = 'Jean Mukendi', avatar_initials = 'JM' WHERE id = 'a0000000-0000-4000-8000-000000000001';
+            UPDATE users SET full_name = 'Claire Mbala', avatar_initials = 'CM' WHERE id = 'a0000000-0000-4000-8000-000000000007';
+            DELETE FROM favorites WHERE user_id = 'a0000000-0000-4000-8000-000000000003';"
+          nohup node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 1 60); do curl -sf http://127.0.0.1:4000/health && break; sleep 1; done
+          curl -sf "http://127.0.0.1:4000/properties?limit=3" | head -c 400; echo
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Dépendances Flutter
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Démarrer le simulateur
+        id: sim
+        run: |
+          WANT="${{ inputs.device || 'iPhone 16 Pro' }}"
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          want = sys.argv[1]
+          devs = [d for rt, ds in json.load(sys.stdin)['devices'].items() if 'iOS' in rt for d in ds]
+          pick = [d for d in devs if d['name'] == want] or [d for d in devs if d['name'].startswith('iPhone')]
+          print(pick[-1]['udid'])" "$WANT")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 \
+            --cellularMode active --cellularBars 4 --wifiBars 3 || true
+          xcrun simctl list devices | grep "$UDID"
+          # Premier accès réseau du simulateur lent sur ce runner : on le fait ici,
+          # hors vidéo, via Safari, puis on ferme Safari.
+          xcrun simctl openurl "$UDID" "http://127.0.0.1:4000/health" || true
+          sleep 20
+          xcrun simctl terminate "$UDID" com.apple.mobilesafari || true
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Parcours filmé
+        working-directory: mobile
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          # Pas de sortie immédiate si le test échoue : il faut d'abord arrêter
+          # proprement l'enregistrement pour que le MP4 soit lisible.
+          set +e -o pipefail
+          OUT="$RUNNER_TEMP/kongoimmo-app-review-simulator.mp4"
+          # L'enregistrement démarre à la fin de la compilation, juste avant
+          # l'installation et le lancement de l'app.
+          flutter test integration_test/review_flow_test.dart -d "$UDID" \
+            --dart-define=API_URL=http://127.0.0.1:4000 2>&1 | while IFS= read -r line; do
+            echo "$line"
+            if [ ! -f "$RUNNER_TEMP/rec.pid" ] && [[ "$line" == *"Xcode build done"* ]]; then
+              nohup xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT" > "$RUNNER_TEMP/rec.log" 2>&1 &
+              touch "$RUNNER_TEMP/rec.pid"
+            fi
+          done
+          STATUS=$?
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/derniere-image.png" || true
+          # SIGINT au processus simctl lui-même (pas à xcrun) pour finaliser le MP4.
+          pkill -INT -f "simctl io $UDID recordVideo" || true
+          for _ in $(seq 1 30); do pgrep -f "simctl io $UDID recordVideo" > /dev/null || break; sleep 1; done
+          ls -lh "$OUT" || true
+          exit $STATUS
+
+      - name: Vidéo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-review-video
+          path: ${{ runner.temp }}/kongoimmo-app-review-simulator.mp4
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Journaux
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-review-video-logs
+          path: |
+            ${{ runner.temp }}/api.log
+            ${{ runner.temp }}/rec.log
+            ${{ runner.temp }}/derniere-image.png
+          retention-days: 7
+          if-no-files-found: ignore

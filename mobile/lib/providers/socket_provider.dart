@@ -5,13 +5,17 @@ import '../config/api_config.dart';
 
 class SocketProvider extends ChangeNotifier {
   io.Socket? _socket;
+  String? _token;
   bool _connected = false;
 
   io.Socket? get socket => _socket;
   bool get connected => _connected;
 
+  /// Idempotent : ne recrée pas la connexion si elle existe déjà pour ce jeton.
   void connect(String token) {
+    if (_socket != null && _token == token) return;
     disconnect();
+    _token = token;
     _socket = io.io(
       ApiConfig.baseUrl,
       OptionBuilder()
@@ -26,8 +30,10 @@ class SocketProvider extends ChangeNotifier {
   }
 
   void disconnect() {
+    if (_socket == null && !_connected) return;
     _socket?.disconnect();
     _socket = null;
+    _token = null;
     _connected = false;
     notifyListeners();
   }

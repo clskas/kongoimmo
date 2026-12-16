@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:http/retry.dart';
 import '../config/api_config.dart';
 import '../models/property.dart';
 import '../models/user_verification.dart';
@@ -16,7 +17,7 @@ class ApiException implements Exception {
 
 class ApiClient {
   final http.Client _client;
-  ApiClient({http.Client? client}) : _client = client ?? http.Client();
+  ApiClient({http.Client? client}) : _client = client ?? _ReadRetryClient();
 
   Uri _uri(String path, [Map<String, String>? query]) {
     return Uri.parse('${ApiConfig.baseUrl}$path').replace(queryParameters: query);
@@ -221,16 +222,18 @@ class ApiClient {
   }
 
   Future<void> addFavorite(String propertyId) async {
-    await _client
+    final res = await _client
         .post(_uri('/favorites'), headers: await _headers(auth: true),
           body: jsonEncode({'propertyId': propertyId}))
         .timeout(const Duration(seconds: 15));
+    await _handleResponse(res, (data) => data);
   }
 
   Future<void> removeFavorite(String propertyId) async {
-    await _client
+    final res = await _client
         .delete(_uri('/favorites/$propertyId'), headers: await _headers(auth: true))
         .timeout(const Duration(seconds: 15));
+    await _handleResponse(res, (data) => data);
   }
 
   Future<List<dynamic>> getFavorites() async {
@@ -248,10 +251,11 @@ class ApiClient {
   }
 
   Future<void> createReport(Map<String, dynamic> body) async {
-    await _client
+    final res = await _client
         .post(_uri('/reports'), headers: await _headers(auth: true),
           body: jsonEncode(body))
         .timeout(const Duration(seconds: 15));
+    await _handleResponse(res, (data) => data);
   }
 
   Future<List<dynamic>> getReviewsForUser(String userId) async {
@@ -443,4 +447,26 @@ class ApiClient {
       await _handleResponse(res, (_) => null);
     }
   }
+}
+
+/// Une nouvelle tentative pour les lectures (GET) si la connexion échoue avant
+/// toute réponse (ex. connexion persistante déjà fermée par le serveur après
+/// inactivité : « Connection closed before full header was received »).
+/// Jamais pour les écritures (POST, PUT, DELETE…) : le serveur a pu les traiter.
+class _ReadRetryClient extends http.BaseClient {
+  final http.Client _inner = http.Client();
+  late final http.Client _retry = RetryClient(
+    _inner,
+    retries: 1,
+    when: (_) => false,
+    whenError: (e, _) => e is http.ClientException,
+    delay: (_) => const Duration(milliseconds: 300),
+  );
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      request.method == 'GET' ? _retry.send(request) : _inner.send(request);
+
+  @override
+  void close() => _inner.close();
 }

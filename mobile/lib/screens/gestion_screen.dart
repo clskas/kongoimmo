@@ -195,20 +195,6 @@ class _GestionScreenState extends State<GestionScreen> {
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReceiptsScreen())),
             icon: const Icon(Icons.receipt_long, size: 16), label: const Text('Quittances de loyer'),
           ),
-          const SizedBox(height: 10),
-          ElevatedButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Rapport PDF (mock)')));
-            },
-            child: const Text('📄 Rapport mensuel PDF'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ajouter un bien — ouvrir le web pour le moment')));
-            },
-            child: const Text('➕ Ajouter un bien'),
-          ),
         ],
       ),
       ),
