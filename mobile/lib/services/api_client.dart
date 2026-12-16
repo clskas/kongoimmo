@@ -17,19 +17,7 @@ class ApiException implements Exception {
 
 class ApiClient {
   final http.Client _client;
-  ApiClient({http.Client? client}) : _client = client ?? _defaultClient();
-
-  /// Une nouvelle tentative si la connexion échoue avant toute réponse
-  /// (ex. connexion persistante déjà fermée par le serveur après inactivité :
-  /// « Connection closed before full header was received »).
-  /// Les réponses HTTP, même en erreur, ne sont jamais rejouées.
-  static http.Client _defaultClient() => RetryClient(
-        http.Client(),
-        retries: 1,
-        when: (_) => false,
-        whenError: (e, _) => e is http.ClientException,
-        delay: (_) => const Duration(milliseconds: 300),
-      );
+  ApiClient({http.Client? client}) : _client = client ?? _ReadRetryClient();
 
   Uri _uri(String path, [Map<String, String>? query]) {
     return Uri.parse('${ApiConfig.baseUrl}$path').replace(queryParameters: query);
@@ -459,4 +447,26 @@ class ApiClient {
       await _handleResponse(res, (_) => null);
     }
   }
+}
+
+/// Une nouvelle tentative pour les lectures (GET) si la connexion échoue avant
+/// toute réponse (ex. connexion persistante déjà fermée par le serveur après
+/// inactivité : « Connection closed before full header was received »).
+/// Jamais pour les écritures (POST, PUT, DELETE…) : le serveur a pu les traiter.
+class _ReadRetryClient extends http.BaseClient {
+  final http.Client _inner = http.Client();
+  late final http.Client _retry = RetryClient(
+    _inner,
+    retries: 1,
+    when: (_) => false,
+    whenError: (e, _) => e is http.ClientException,
+    delay: (_) => const Duration(milliseconds: 300),
+  );
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      request.method == 'GET' ? _retry.send(request) : _inner.send(request);
+
+  @override
+  void close() => _inner.close();
 }
