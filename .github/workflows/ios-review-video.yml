@@ -52,9 +52,11 @@ jobs:
 
       - name: PostgreSQL + PostGIS
         run: |
-          brew install postgis
-          PG=$(brew list --formula -1 | grep -E '^postgresql@[0-9]+$' | sort -V | tail -1)
-          if [ -z "$PG" ]; then brew list --formula -1; echo "::error::PostgreSQL introuvable"; exit 1; fi
+          # postgis (Homebrew) ne tire plus PostgreSQL : on l'installe explicitement.
+          PG=postgresql@17
+          brew install "$PG" postgis
+          ls "$(brew --prefix)/share/$PG/extension/" | grep -E '^postgis\.control$' \
+            || { echo "::error::extension postgis absente pour $PG"; ls "$(brew --prefix)/share/$PG/extension/" | head -50; exit 1; }
           echo "Serveur : $PG"
           brew services start "$PG"
           PGBIN="$(brew --prefix "$PG")/bin"
