@@ -138,9 +138,8 @@ void main() {
     await tap(t, find.byTooltip('Options'));
     await tap(t, find.text('Bloquer cet utilisateur'));
     await tap(t, find.text('Bloquer'), pauseMs: 2500);
-    await back(t);
-    await back(t);
-    await back(t);
+    await back(t); // conversation → fiche
+    await back(t); // fiche → résultats de recherche
 
     // 5. Favoris, onglet Confiance.
     await tap(t, nav('Accueil'));

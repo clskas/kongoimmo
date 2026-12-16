@@ -115,6 +115,11 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 \
             --cellularMode active --cellularBars 4 --wifiBars 3 || true
           xcrun simctl list devices | grep "$UDID"
+          # Premier accès réseau du simulateur lent sur ce runner : on le fait ici,
+          # hors vidéo, via Safari, puis on ferme Safari.
+          xcrun simctl openurl "$UDID" "http://127.0.0.1:4000/health" || true
+          sleep 20
+          xcrun simctl terminate "$UDID" com.apple.mobilesafari || true
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: Parcours filmé
