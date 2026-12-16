@@ -28,7 +28,17 @@ void main() {
     final end = DateTime.now().add(Duration(milliseconds: timeoutMs));
     while (f.evaluate().isEmpty) {
       if (DateTime.now().isAfter(end)) {
-        throw TestFailure('Introuvable après ${timeoutMs}ms : $f');
+        // Ce qui est à l'écran, pour comprendre l'échec dans les journaux.
+        final texts = find.byType(Text).evaluate()
+            .map((e) => (e.widget as Text).data)
+            .whereType<String>()
+            .toSet();
+        final tips = find.byType(Tooltip).evaluate()
+            .map((e) => (e.widget as Tooltip).message)
+            .whereType<String>()
+            .toSet();
+        throw TestFailure('Introuvable après ${timeoutMs}ms : $f\n'
+            'Textes à l\'écran : $texts\nInfobulles : $tips');
       }
       await t.pump(const Duration(milliseconds: 100));
     }

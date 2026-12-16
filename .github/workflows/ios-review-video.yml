@@ -129,15 +129,15 @@ jobs:
             --dart-define=API_URL=http://127.0.0.1:4000 2>&1 | while IFS= read -r line; do
             echo "$line"
             if [ ! -f "$RUNNER_TEMP/rec.pid" ] && [[ "$line" == *"Parcours App Review"* ]]; then
-              xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT" > "$RUNNER_TEMP/rec.log" 2>&1 &
-              echo $! > "$RUNNER_TEMP/rec.pid"
+              nohup xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT" > "$RUNNER_TEMP/rec.log" 2>&1 &
+              touch "$RUNNER_TEMP/rec.pid"
             fi
           done
           STATUS=$?
-          if [ -f "$RUNNER_TEMP/rec.pid" ]; then
-            kill -INT "$(cat "$RUNNER_TEMP/rec.pid")" || true
-            sleep 5
-          fi
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/derniere-image.png" || true
+          # SIGINT au processus simctl lui-même (pas à xcrun) pour finaliser le MP4.
+          pkill -INT -f "simctl io $UDID recordVideo" || true
+          for i in $(seq 1 30); do pgrep -f "simctl io $UDID recordVideo" > /dev/null || break; sleep 1; done
           ls -lh "$OUT" || true
           exit $STATUS
 
@@ -158,5 +158,6 @@ jobs:
           path: |
             ${{ runner.temp }}/api.log
             ${{ runner.temp }}/rec.log
+            ${{ runner.temp }}/derniere-image.png
           retention-days: 7
           if-no-files-found: ignore
