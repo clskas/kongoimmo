@@ -75,8 +75,12 @@ void main() {
     await waitFor(t, find.textContaining('Code dev :'));
     final codeText = (find.textContaining('Code dev :').evaluate().first.widget as Text).data!;
     final code = RegExp(r'\d{6}').firstMatch(codeText)!.group(0)!;
+    // Le 6e chiffre déclenche la connexion automatiquement.
     await type(t, find.byType(TextField), code);
-    await tap(t, find.text('Se connecter'), pauseMs: 2000);
+    await wait(t, 2000);
+    if (find.text('Se connecter').evaluate().isNotEmpty) {
+      await tap(t, find.text('Se connecter'), pauseMs: 2000);
+    }
 
     // Création du code PIN (deux fois).
     for (var round = 0; round < 2; round++) {
