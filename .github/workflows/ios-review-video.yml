@@ -52,11 +52,13 @@ jobs:
 
       - name: PostgreSQL + PostGIS
         run: |
-          # postgis (Homebrew) ne tire plus PostgreSQL : on l'installe explicitement.
-          PG=postgresql@17
-          brew install "$PG" postgis
-          ls "$(brew --prefix)/share/$PG/extension/" | grep -E '^postgis\.control$' \
-            || { echo "::error::extension postgis absente pour $PG"; ls "$(brew --prefix)/share/$PG/extension/" | head -50; exit 1; }
+          # postgis (Homebrew) ne tire pas PostgreSQL : on lit dans ses fichiers
+          # pour quelle version il est compilé, puis on installe celle-là.
+          brew install postgis
+          find "$(brew --prefix postgis)" -name 'postgis.control'
+          PG=$(find "$(brew --prefix postgis)" -name 'postgis.control' | grep -oE 'postgresql@[0-9]+' | sort -V | tail -1)
+          if [ -z "$PG" ]; then echo "::error::version PostgreSQL de postgis introuvable"; exit 1; fi
+          brew install "$PG"
           echo "Serveur : $PG"
           brew services start "$PG"
           PGBIN="$(brew --prefix "$PG")/bin"
