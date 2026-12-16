@@ -53,7 +53,8 @@ jobs:
       - name: PostgreSQL + PostGIS
         run: |
           brew install postgis
-          PG=$(brew deps postgis | grep -E '^postgresql@[0-9]+$' | sort -V | tail -1)
+          PG=$(brew list --formula -1 | grep -E '^postgresql@[0-9]+$' | sort -V | tail -1)
+          if [ -z "$PG" ]; then brew list --formula -1; echo "::error::PostgreSQL introuvable"; exit 1; fi
           echo "Serveur : $PG"
           brew services start "$PG"
           PGBIN="$(brew --prefix "$PG")/bin"
