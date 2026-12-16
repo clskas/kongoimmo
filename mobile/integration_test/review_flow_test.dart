@@ -81,8 +81,16 @@ void main() {
     await tap(t, find.text("J'ai déjà un compte"));
     await type(t, find.byType(TextField), demoPhone);
     await tap(t, find.byType(Checkbox), pauseMs: 600);
-    await tap(t, find.text('Recevoir le code'));
-    await waitFor(t, find.textContaining('Code dev :'));
+    // Jusqu'à 3 essais si le serveur de test répond lentement.
+    for (var i = 0; i < 3; i++) {
+      await tap(t, find.text('Recevoir le code'), pauseMs: 2000);
+      try {
+        await waitFor(t, find.textContaining('Code dev :'), timeoutMs: 8000);
+        break;
+      } on TestFailure {
+        if (i == 2) rethrow;
+      }
+    }
     final codeText = (find.textContaining('Code dev :').evaluate().first.widget as Text).data!;
     final code = RegExp(r'\d{6}').firstMatch(codeText)!.group(0)!;
     // Le 6e chiffre déclenche la connexion automatiquement.

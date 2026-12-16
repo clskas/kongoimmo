@@ -126,12 +126,12 @@ jobs:
           # proprement l'enregistrement pour que le MP4 soit lisible.
           set +e -o pipefail
           OUT="$RUNNER_TEMP/kongoimmo-app-review-simulator.mp4"
-          # L'enregistrement démarre quand le test commence (après compilation
-          # et installation), pour que la vidéo s'ouvre sur le lancement de l'app.
+          # L'enregistrement démarre à la fin de la compilation, juste avant
+          # l'installation et le lancement de l'app.
           flutter test integration_test/review_flow_test.dart -d "$UDID" \
             --dart-define=API_URL=http://127.0.0.1:4000 2>&1 | while IFS= read -r line; do
             echo "$line"
-            if [ ! -f "$RUNNER_TEMP/rec.pid" ] && [[ "$line" == *"Parcours App Review"* ]]; then
+            if [ ! -f "$RUNNER_TEMP/rec.pid" ] && [[ "$line" == *"Xcode build done"* ]]; then
               nohup xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT" > "$RUNNER_TEMP/rec.log" 2>&1 &
               touch "$RUNNER_TEMP/rec.pid"
             fi
