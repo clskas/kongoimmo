@@ -77,7 +77,8 @@ jobs:
           npm run build
           # Base jetable sans PostGIS (copie de travail du runner uniquement).
           sed -i '' -e '/CREATE EXTENSION IF NOT EXISTS postgis;/d' \
-            -e 's/GEOGRAPHY(POINT, 4326) NOT NULL/TEXT/' migrations/001_initial.sql
+            -e 's/GEOGRAPHY(POINT, 4326) NOT NULL/TEXT/' \
+            -e '/idx_properties_location ON properties USING GIST/d' migrations/001_initial.sql
           npm run db:migrate
           npm run seed
           # Noms d'exemple neutres pour la vidéo.
