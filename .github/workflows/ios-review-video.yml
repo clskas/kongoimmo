@@ -84,7 +84,8 @@ jobs:
           # Noms d'exemple neutres pour la vidéo.
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
             UPDATE users SET full_name = 'Jean Mukendi', avatar_initials = 'JM' WHERE id = 'a0000000-0000-4000-8000-000000000001';
-            UPDATE users SET full_name = 'Claire Mbala', avatar_initials = 'CM' WHERE id = 'a0000000-0000-4000-8000-000000000007';"
+            UPDATE users SET full_name = 'Claire Mbala', avatar_initials = 'CM' WHERE id = 'a0000000-0000-4000-8000-000000000007';
+            DELETE FROM favorites WHERE user_id = 'a0000000-0000-4000-8000-000000000003';"
           nohup node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:4000/health && break; sleep 1; done
           curl -sf "http://127.0.0.1:4000/properties?limit=3" | head -c 400; echo
@@ -121,7 +122,9 @@ jobs:
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
-          set -o pipefail
+          # Pas de sortie immédiate si le test échoue : il faut d'abord arrêter
+          # proprement l'enregistrement pour que le MP4 soit lisible.
+          set +e -o pipefail
           OUT="$RUNNER_TEMP/kongoimmo-app-review-simulator.mp4"
           # L'enregistrement démarre quand le test commence (après compilation
           # et installation), pour que la vidéo s'ouvre sur le lancement de l'app.
