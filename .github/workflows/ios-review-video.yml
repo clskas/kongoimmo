@@ -60,7 +60,7 @@ jobs:
           brew services start "$PG"
           PGBIN="$(brew --prefix "$PG")/bin"
           echo "$PGBIN" >> "$GITHUB_PATH"
-          for i in $(seq 1 30); do "$PGBIN/pg_isready" -h 127.0.0.1 && break; sleep 1; done
+          for _ in $(seq 1 30); do "$PGBIN/pg_isready" -h 127.0.0.1 && break; sleep 1; done
           "$PGBIN/createuser" -h 127.0.0.1 -s kongoimmo
           "$PGBIN/createdb" -h 127.0.0.1 -O kongoimmo kongoimmo_review
 
@@ -87,7 +87,7 @@ jobs:
             UPDATE users SET full_name = 'Claire Mbala', avatar_initials = 'CM' WHERE id = 'a0000000-0000-4000-8000-000000000007';
             DELETE FROM favorites WHERE user_id = 'a0000000-0000-4000-8000-000000000003';"
           nohup node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4000/health && break; sleep 1; done
+          for _ in $(seq 1 60); do curl -sf http://127.0.0.1:4000/health && break; sleep 1; done
           curl -sf "http://127.0.0.1:4000/properties?limit=3" | head -c 400; echo
 
       - uses: subosito/flutter-action@v2
@@ -145,7 +145,7 @@ jobs:
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/derniere-image.png" || true
           # SIGINT au processus simctl lui-même (pas à xcrun) pour finaliser le MP4.
           pkill -INT -f "simctl io $UDID recordVideo" || true
-          for i in $(seq 1 30); do pgrep -f "simctl io $UDID recordVideo" > /dev/null || break; sleep 1; done
+          for _ in $(seq 1 30); do pgrep -f "simctl io $UDID recordVideo" > /dev/null || break; sleep 1; done
           ls -lh "$OUT" || true
           exit $STATUS
 
