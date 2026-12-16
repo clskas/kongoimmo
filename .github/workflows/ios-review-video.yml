@@ -50,16 +50,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: PostgreSQL + PostGIS
+      - name: PostgreSQL
         run: |
-          # postgis (Homebrew) ne tire pas PostgreSQL : on lit dans ses fichiers
-          # pour quelle version il est compilé, puis on installe celle-là.
-          brew install postgis
-          find "$(brew --prefix postgis)" -name 'postgis.control'
-          PG=$(find "$(brew --prefix postgis)" -name 'postgis.control' | grep -oE 'postgresql@[0-9]+' | sort -V | tail -1)
-          if [ -z "$PG" ]; then echo "::error::version PostgreSQL de postgis introuvable"; exit 1; fi
+          # PostGIS de Homebrew n'est pas utilisable sur ce runner. Le parcours filmé
+          # n'en a pas besoin (seule la création d'annonce l'utilise) : sur cette base
+          # jetable, la colonne location devient un simple texte (voir étape API).
+          PG=postgresql@17
           brew install "$PG"
-          echo "Serveur : $PG"
           brew services start "$PG"
           PGBIN="$(brew --prefix "$PG")/bin"
           echo "$PGBIN" >> "$GITHUB_PATH"
@@ -78,6 +75,9 @@ jobs:
         run: |
           npm ci
           npm run build
+          # Base jetable sans PostGIS (copie de travail du runner uniquement).
+          sed -i '' -e '/CREATE EXTENSION IF NOT EXISTS postgis;/d' \
+            -e 's/GEOGRAPHY(POINT, 4326) NOT NULL/TEXT/' migrations/001_initial.sql
           npm run db:migrate
           npm run seed
           # Noms d'exemple neutres pour la vidéo.
