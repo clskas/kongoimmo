@@ -64,6 +64,11 @@ async function bootstrap() {
 
   const PORT = process.env.PORT || 4000;
   await app.listen(PORT);
+  // Node ferme les connexions persistantes inactives après 5 s par défaut ; les
+  // clients mobiles qui réutilisent une connexion fermée échouent alors au hasard.
+  const server = app.getHttpServer();
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
   console.log(`KongoImmo API (NestJS) running on http://localhost:${PORT}`);
 }
 

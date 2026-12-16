@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:http/retry.dart';
 import '../config/api_config.dart';
 import '../models/property.dart';
 import '../models/user_verification.dart';
@@ -16,7 +17,19 @@ class ApiException implements Exception {
 
 class ApiClient {
   final http.Client _client;
-  ApiClient({http.Client? client}) : _client = client ?? http.Client();
+  ApiClient({http.Client? client}) : _client = client ?? _defaultClient();
+
+  /// Une nouvelle tentative si la connexion échoue avant toute réponse
+  /// (ex. connexion persistante déjà fermée par le serveur après inactivité :
+  /// « Connection closed before full header was received »).
+  /// Les réponses HTTP, même en erreur, ne sont jamais rejouées.
+  static http.Client _defaultClient() => RetryClient(
+        http.Client(),
+        retries: 1,
+        when: (_) => false,
+        whenError: (e, _) => e is http.ClientException,
+        delay: (_) => const Duration(milliseconds: 300),
+      );
 
   Uri _uri(String path, [Map<String, String>? query]) {
     return Uri.parse('${ApiConfig.baseUrl}$path').replace(queryParameters: query);
