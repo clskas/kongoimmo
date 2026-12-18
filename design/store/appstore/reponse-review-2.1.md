@@ -26,7 +26,7 @@ vidéo et avant de renvoyer à l'examen, sinon l'app paraît vide (2.1 « App Co
 ```
 Hello,
 
-Thank you for your review. Please find the requested information below; a screen recording made on a physical iPhone is attached. We have also added this information to the App Review Notes.
+Thank you for your review. Please find the requested information below; a screen recording of the app is attached (made on the iOS Simulator, see point 1). We have also added this information to the App Review Notes.
 
 1. Screen recording
 Attached. We do not have a physical iPhone available yet, so this recording was made on the iOS Simulator (latest iOS) with the release candidate build, connected to a test server with sample listings. It starts with launching the app and shows: sign-in with the demo account, browsing and searching listings, a listing's details, favorites, messaging a property owner, reporting a listing, reporting and blocking a user, and the full account deletion flow (Profile > "Supprimer mon compte").
