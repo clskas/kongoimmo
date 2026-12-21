@@ -48,7 +48,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: PostgreSQL
         run: |
@@ -64,7 +64,7 @@ jobs:
           "$PGBIN/createuser" -h 127.0.0.1 -s kongoimmo
           "$PGBIN/createdb" -h 127.0.0.1 -O kongoimmo kongoimmo_review
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -151,7 +151,7 @@ jobs:
 
       - name: Vidéo
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ios-review-video
           path: ${{ runner.temp }}/kongoimmo-app-review-simulator.mp4
@@ -160,7 +160,7 @@ jobs:
 
       - name: Journaux
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ios-review-video-logs
           path: |
