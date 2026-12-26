@@ -16,6 +16,8 @@ export default function DeleteAccountPage() {
       <article className="space-y-4 text-xs leading-relaxed text-gray-700">
         <h1 className="text-base font-bold text-earth">Supprimer votre compte KongoImmo</h1>
 
+        <p>KongoImmo est édité par AFRISOFT SARL, Beni, RDC.</p>
+
         <h2 className="text-sm font-semibold text-earth">Depuis l&apos;application (immédiat)</h2>
         <ol className="list-decimal pl-5 space-y-1">
           <li>Connectez-vous à l&apos;application KongoImmo (Android, iOS ou web).</li>

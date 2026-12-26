@@ -42,4 +42,4 @@ Ces guides expliquent comment utiliser l'application **sans jargon technique**. 
 
 ---
 
-*KongoImmo © 2026 — Kinshasa, RDC*
+*KongoImmo © 2026 — AFRISOFT SARL, Beni, RDC*

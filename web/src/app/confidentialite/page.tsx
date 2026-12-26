@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 };
 
 // URL publique exigée par Google Play (Data safety) et App Store Connect (Privacy Policy URL).
-// ⚠️ Faire relire par un juriste avant publication et remplacer les champs [À COMPLÉTER].
-const UPDATED_AT = "11 décembre 2026";
+// ⚠️ À faire relire par un juriste.
+const UPDATED_AT = "26 décembre 2026";
 
 export default function PrivacyPage() {
   return (
@@ -20,8 +20,9 @@ export default function PrivacyPage() {
         <p className="text-[10px] text-gray-400">Dernière mise à jour : {UPDATED_AT}</p>
 
         <p>
-          KongoImmo (« nous ») édite la plateforme immobilière KongoImmo, disponible sur le web et sur
-          Android / iOS. Responsable du traitement : [À COMPLÉTER : raison sociale, RCCM, adresse à Kinshasa].
+          AFRISOFT SARL (« nous ») édite la plateforme immobilière KongoImmo, disponible sur le web et sur
+          Android / iOS. Responsable du traitement : AFRISOFT SARL, 13, avenue Mbutsi, quartier Matonge,
+          commune Mulekera, Beni, Nord-Kivu, RDC.
         </p>
 
         <h2 className="text-sm font-semibold text-earth">1. Données collectées</h2>
