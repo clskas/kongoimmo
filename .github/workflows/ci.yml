@@ -46,8 +46,8 @@ jobs:
       # Vrai changement mobile (aussi sur push, comparé au commit précédent) → publication stores
       mobile_changed: ${{ steps.filter.outputs.mobile }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -104,8 +104,8 @@ jobs:
       JWT_SECRET: kongoimmo-test-jwt-secret-ci
       CI: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -130,7 +130,7 @@ jobs:
               require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### API — couverture des lignes : '+p+' %\n');
             "
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: api-coverage
@@ -152,14 +152,14 @@ jobs:
       NEXT_PUBLIC_API_URL: http://localhost:4000
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Cache Next.js
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: web/.next/cache
           key: next-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-${{ hashFiles('web/src/**') }}
@@ -197,8 +197,8 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       CI: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -213,7 +213,7 @@ jobs:
         run: npm ci
       - name: Cache navigateurs Playwright
         id: pw-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
@@ -231,7 +231,7 @@ jobs:
       - name: Playwright
         working-directory: web
         run: npm run test:e2e:ci
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
@@ -252,14 +252,14 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
       - name: Cache pub
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pub-cache
           key: pub-${{ runner.os }}-${{ hashFiles('mobile/pubspec.lock') }}
@@ -278,7 +278,7 @@ jobs:
       contents: read
       pull-requests: write   # commentaire dependency-review
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0     # gitleaks analyse l'historique de la PR
 
@@ -313,7 +313,7 @@ jobs:
 
       - name: Dependency review — nouvelles dépendances vulnérables
         if: github.event_name == 'pull_request' && steps.depgraph.outputs.enabled == 'true'
-        uses: actions/dependency-review-action@v4
+        uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
@@ -350,7 +350,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
       - name: ShellCheck
@@ -369,10 +369,10 @@ jobs:
       matrix:
         service: ${{ fromJSON(needs.changes.outputs.images) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
       - name: Build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           # web : contexte = racine (docs/utilisateur), filtré par web/Dockerfile.dockerignore
           context: ${{ matrix.service == 'web' && '.' || './api' }}
@@ -410,7 +410,7 @@ jobs:
       matrix:
         service: [api, web]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Nom et tags
         id: meta
         run: |
@@ -421,15 +421,15 @@ jobs:
             echo "ref=${image}:${prefix}${GITHUB_SHA}"
             echo "tags=${image}:${prefix}${GITHUB_SHA},${image}:${channel}"
           } >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build & push
         id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           # web : contexte = racine (docs/utilisateur), filtré par web/Dockerfile.dockerignore
           context: ${{ matrix.service == 'web' && '.' || './api' }}
@@ -455,7 +455,7 @@ jobs:
           exit-code: "1"
           format: table
       - name: Attestation de provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-name: ${{ steps.meta.outputs.image }}
           subject-digest: ${{ steps.build.outputs.digest }}
